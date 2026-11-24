@@ -1,8 +1,8 @@
 ---
 name: api-test-engineer
 description: ARES API test engineer. Use to write and run HTTP-level tests for every API contract clause — status codes, schemas, headers, pagination, error format, idempotency, authn/authz (cross-user access), and basic performance checks — against a local/staging target only.
-model: claude-opus-5-5
-effort: high
+model: claude-sonnet-5-5
+effort: medium
 maxTurns: 50
 tools: Read, Grep, Glob, Edit, Write, Bash
 skills:

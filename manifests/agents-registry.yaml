@@ -1,18 +1,32 @@
-# ARES — registro dos agentes (.claude/agents/*.md). Mantido em sincronia com o frontmatter; o teste
-# tests/test_config.py confere se cada skill citada existe.
-defaults:
-  model: claude-opus-5-5
-  effort: high
+# ARES — registro dos agentes (.claude/agents/*.md). Mantido em sincronia com o frontmatter;
+# tests/test_config.py confere modelo, esforço e skills de cada agente contra esta política.
+#
+# Política de modelos (definida pelo usuário, baseada na orientação da Anthropic):
+#   teto:  claude-opus-5-5 com esforço high  (nada de xhigh/max nos agentes)
+#   piso:  claude-haiku-5-5
+#   Sonnet 5.5: entre medium e high
+# Critério:
+#   Opus 5.5 / high   -> raciocínio difícil cujo erro se propaga: plano, auditoria, pesquisa de vulnerabilidade, veredito final
+#   Sonnet 5.5 / high -> julgamento de segurança ou design durante a execução: contrato de API, correções, pentest
+#   Sonnet 5.5 / medium -> implementação e testes guiados por um plano detalhado (a Anthropic recomenda começar o
+#                          Sonnet 5.5 em medium para código agêntico e uso de ferramentas em várias etapas)
+#   Haiku 5.5 / medium -> execução mecânica (rodar scripts e relatar a saída). A Anthropic recomenda começar o Haiku 5.5
+#                         em medium; em low ele pode pular verificações em prompts de agente longos.
+# Orquestrador (sessão principal, .claude/settings.json): claude-opus-5-5 / high.
+policy:
+  max: {model: claude-opus-5-5, effort: high}
+  min: {model: claude-haiku-5-5}
+  sonnet_effort: [medium, high]
 agents:
-  planner:                  {phase: planning,        writes: [audit/plans],                    shell: false, skills: [ares-plan, api-and-interface-design, architecture-patterns, security-and-hardening]}
-  backend-engineer:         {phase: implementation,  writes: [workspace/projetos],             shell: true,  skills: [fastapi-templates, async-python-patterns, architecture-patterns, test-driven-development]}
-  api-architect:            {phase: implementation,  writes: [workspace/projetos],             shell: false, skills: [api-and-interface-design, owasp-api, contract-testing]}
-  database-engineer:        {phase: implementation,  writes: [workspace/projetos],             shell: true,  skills: [database-testing, architecture-patterns, async-python-patterns]}
-  test-engineer:            {phase: testing,         writes: [workspace/projetos],             shell: true,  skills: [python-testing-patterns, test-driven-development, debugging-and-error-recovery]}
-  api-test-engineer:        {phase: testing,         writes: [workspace/projetos],             shell: true,  skills: [api-testing, contract-testing, performance-testing]}
-  security-auditor:         {phase: security_review, writes: [audit/findings],                 shell: false, skills: [owasp-api, owasp-web, security-testing, security-and-hardening]}
-  vulnerability-researcher: {phase: security_review, writes: [audit/findings],                 shell: false, skills: [auditing-code-for-vulnerabilities, reviewing-code-changes, sarif-parsing, auditing-supply-chain]}
-  scanner-runner:           {phase: any,             writes: [],                               shell: scripts-only, effort: medium, skills: [semgrep, codeql, sarif-parsing]}
-  api-pentester:            {phase: security_review, writes: [audit/findings, audit/evidence/api-tests], shell: targets-only, skills: [testing-apis, owasp-api, security-testing]}
-  remediation-engineer:     {phase: remediation,     writes: [workspace/projetos],             shell: true,  skills: [test-driven-development, security-and-hardening, owasp-api, debugging-and-error-recovery, fastapi-templates]}
-  final-reviewer:           {phase: final_review,    writes: [audit/reports, audit/findings],  shell: false, skills: [code-review-and-quality, reviewing-code-changes, owasp-api, security-testing]}
+  planner:                  {model: claude-opus-5-5,   effort: high,   phase: planning,        writes: [audit/plans],                    shell: false, skills: [ares-plan, api-and-interface-design, architecture-patterns, security-and-hardening]}
+  security-auditor:         {model: claude-opus-5-5,   effort: high,   phase: security_review, writes: [audit/findings],                 shell: false, skills: [owasp-api, owasp-web, security-testing, security-and-hardening]}
+  vulnerability-researcher: {model: claude-opus-5-5,   effort: high,   phase: security_review, writes: [audit/findings],                 shell: false, skills: [auditing-code-for-vulnerabilities, reviewing-code-changes, sarif-parsing, auditing-supply-chain]}
+  final-reviewer:           {model: claude-opus-5-5,   effort: high,   phase: final_review,    writes: [audit/reports, audit/findings],  shell: false, skills: [code-review-and-quality, reviewing-code-changes, owasp-api, security-testing]}
+  api-architect:            {model: claude-sonnet-5-5, effort: high,   phase: implementation,  writes: [workspace/projetos],             shell: false, skills: [api-and-interface-design, owasp-api, contract-testing]}
+  remediation-engineer:     {model: claude-sonnet-5-5, effort: high,   phase: remediation,     writes: [workspace/projetos],             shell: true,  skills: [test-driven-development, security-and-hardening, owasp-api, debugging-and-error-recovery, fastapi-templates]}
+  api-pentester:            {model: claude-sonnet-5-5, effort: high,   phase: security_review, writes: [audit/findings, audit/evidence/api-tests], shell: targets-only, skills: [testing-apis, owasp-api, security-testing]}
+  backend-engineer:         {model: claude-sonnet-5-5, effort: medium, phase: implementation,  writes: [workspace/projetos],             shell: true,  skills: [fastapi-templates, async-python-patterns, architecture-patterns, test-driven-development]}
+  database-engineer:        {model: claude-sonnet-5-5, effort: medium, phase: implementation,  writes: [workspace/projetos],             shell: true,  skills: [database-testing, architecture-patterns, async-python-patterns]}
+  test-engineer:            {model: claude-sonnet-5-5, effort: medium, phase: testing,         writes: [workspace/projetos],             shell: true,  skills: [python-testing-patterns, test-driven-development, debugging-and-error-recovery]}
+  api-test-engineer:        {model: claude-sonnet-5-5, effort: medium, phase: testing,         writes: [workspace/projetos],             shell: true,  skills: [api-testing, contract-testing, performance-testing]}
+  scanner-runner:           {model: claude-haiku-5-5,  effort: medium,   phase: any,             writes: [],                               shell: scripts-only, skills: []}

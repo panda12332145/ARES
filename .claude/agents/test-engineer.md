@@ -1,8 +1,8 @@
 ---
 name: test-engineer
 description: ARES test engineer for unit, integration, async, database, regression, negative and property-based tests with pytest (or the project's JS test runner). Use after implementation tasks and in every remediation cycle; produces real execution evidence.
-model: claude-opus-5-5
-effort: high
+model: claude-sonnet-5-5
+effort: medium
 maxTurns: 50
 tools: Read, Grep, Glob, Edit, Write, Bash
 skills:

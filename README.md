@@ -61,7 +61,17 @@ Os nomes evitam `/plan` e `/review`, que colidem com comandos nativos.
 ### 12 agentes (`.claude/agents/`)
 planner · backend-engineer · api-architect · database-engineer · test-engineer · api-test-engineer ·
 security-auditor · vulnerability-researcher · scanner-runner · api-pentester · remediation-engineer · final-reviewer.
-Todos em `claude-opus-5-5` / esforço `high` (scanner-runner em `medium`: só executa ferramentas).
+Modelo e esforço por agente (teto Opus 5.5 `high`, piso Haiku 5.5, Sonnet 5.5 entre `medium` e `high`):
+
+| Modelo / esforço | Agentes | Por quê |
+|---|---|---|
+| Opus 5.5 · high | planner, security-auditor, vulnerability-researcher, final-reviewer | raciocínio difícil cujo erro se propaga (plano, auditoria, taint/variantes, veredito) |
+| Sonnet 5.5 · high | api-architect, remediation-engineer, api-pentester | julgamento de design/segurança durante a execução |
+| Sonnet 5.5 · medium | backend-engineer, database-engineer, test-engineer, api-test-engineer | implementação guiada por plano detalhado; a Anthropic recomenda começar o Sonnet 5.5 em `medium` para código agêntico |
+| Haiku 5.5 · medium | scanner-runner | só roda scripts e relata a saída, sem skills pré-carregadas (a Anthropic recomenda começar o Haiku em `medium`; em `low` ele pode pular verificações) |
+
+O orquestrador (sessão principal) continua em Opus 5.5 / `high`. Preço por 1M tokens (entrada/saída): Opus 5.5 $4/$20,
+Sonnet 5.5 $2/$10, Haiku 5.5 $0,10/$0,50. A política é verificada por `tests/test_config.py`.
 Auditores e revisores **não alteram código** (hook por agente só deixa escrever em `audit/findings` ou `audit/reports`);
 o scanner-runner só roda `.claude/scripts/run-*.py`; o api-pentester só acessa hosts de `manifests/targets.yaml`.
 Mapa tarefa → agente → skills: `manifests/routing.yaml` e `manifests/agents-registry.yaml`.
@@ -73,7 +83,7 @@ Mapa tarefa → agente → skills: `manifests/routing.yaml` e `manifests/agents-
 | pip-audit, pytest (+xdist, cov, asyncio), httpx, hypothesis, jsonschema, PyYAML | ver `requirements.txt` | PyPI |
 | OSV-Scanner | 2.7.1 | SHA-256 conferido com `SHA256SUMS` oficial |
 | CodeQL bundle | 2.27.6 | SHA-256 conferido com `checksum.txt` oficial |
-| OWASP ZAP | **não instalado** | precisa de Docker Desktop, ou ZAP + Java 17+ (você tem Java 8) com `ZAP_PATH` apontando para `zap.bat` |
+| OWASP ZAP (pacote Crossplatform) | 2.17.0 | SHA-256 conferido com o publicado na release oficial; roda com o JDK 17 detectado (`C:\Program Files\Java\jdk-17`), sem mexer no `java` do PATH (que continua sendo o Java 8) |
 
 Caminhos em `manifests/tools-registry.yaml`. Reinstalar/atualizar: `powershell -ExecutionPolicy Bypass -File .\install-tools.ps1 [-Force]`.
 Não use `%LOCALAPPDATA%`: dentro do app Claude o Windows redireciona essa pasta para o armazenamento do app.
@@ -86,7 +96,7 @@ Não use `%LOCALAPPDATA%`: dentro do app Claude o Windows redireciona essa pasta
 | `run-deps.py --target <p>` | pip-audit (`--no-deps --disable-pip`) + OSV-Scanner | simultâneos |
 | `run-tests.py --target <p>` | pytest com junit/cobertura (ou `npm test`) | `pytest -n auto` |
 | `run-api-tests.py --target <p>` | testes de API (pytest `tests/api` ou Playwright) | idem |
-| `run-dast.py --url <alvo>` | ZAP baseline (ativo só com `--active` e sua aprovação) | — |
+| `run-dast.py --url <alvo> [--openapi <spec>] [--active]` | ZAP via Automation Framework em modo `-silent`: spider + scan passivo (padrão) ou + scan **ativo** (`--active`, só com sua aprovação); relatórios JSON/HTML | ZAP com ~25% da RAM |
 | `validate-findings.py <review>` | valida o REVIEW contra o schema e regras de rastreabilidade | — |
 | `generate-report.py` | `audit/reports/FINAL-REPORT.md` a partir das evidências reais | — |
 
@@ -121,11 +131,14 @@ ARES/
 - Smoke test real num app FastAPI propositalmente vulnerável: CodeQL detectou `py/sql-injection` e `py/command-line-injection`;
   Semgrep detectou `subprocess-shell-true` (o Semgrep OSS **não** pegou a SQL injection via f-string — por isso os dois rodam juntos);
   pip-audit e OSV acharam 10 CVEs no `requests==2.19.0` pinado; pytest paralelo rodou e comprovou a injeção.
+- DAST real com ZAP contra um servidor local propositalmente inseguro (127.0.0.1): o baseline passivo achou 6 alertas
+  (CSP e anti-clickjacking ausentes, cookie sem HttpOnly/SameSite, versão no header `Server`, falta de nosniff); o scan
+  ativo achou também o **XSS refletido** (alto, CWE-79).
 - Fluxo ponta a ponta do `ares.py` + hooks numa raiz temporária (bloqueio antes do plano → aprovação do usuário → testes → SAST → review → remediação → relatório).
 
 ## Limites conhecidos
 - Os hooks são uma barreira forte, não absoluta: um comando ofuscado num shell ainda poderia contornar a checagem de texto. A trilha em `audit/history` registra tudo.
-- DAST/ZAP não está instalado; `run-dast.py` registra "não executado" até haver Docker ou ZAP + Java 17+.
+- DAST só alcança o que o spider encontra: para APIs, passe `--openapi` com a especificação; endpoints autenticados exigem configurar autenticação no plano do ZAP.
 - O `api-pentester` valida URLs que aparecem no comando; requisições montadas dentro de scripts Python não passam por essa checagem — mantenha `targets.yaml` restrito.
 - Nada aqui prova ausência de vulnerabilidades: o relatório diz o que foi executado, o que não foi e o que precisa de verificação manual.
 - Testes ativos só em sistemas seus ou com autorização por escrito, de preferência em homologação com dados descartáveis.

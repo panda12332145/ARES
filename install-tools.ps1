@@ -12,7 +12,10 @@
 #>
 param(
   [switch]$SkipCodeQL,
+  [switch]$SkipZap,
   [switch]$Force,
+  [string]$ZapVersion = "2.17.0",
+  [string]$ZapSha256 = "94c8f767b1c2e94f0db66b3ae56514d5e3f5a728ee1b6c798e0c8fe2d61fbff0",
   [string]$OsvVersion = "v2.7.1",
   [string]$CodeQLBundle = "codeql-bundle-v2.27.6",
   [double]$MinFreeGBForCodeQL = 3.5
@@ -88,12 +91,56 @@ if (-not $SkipCodeQL) {
       Remove-Item $arc, $chk -Force
     }
   }
-  if (Test-Path $cqExe) { $cqVer = (& $cqExe version --format=terse 2>$null | Select-Object -First 1) }
 }
+if (Test-Path $cqExe) { $cqVer = (& $cqExe version --format=terse 2>$null | Select-Object -First 1) }
 
-# ---------- 4. ZAP (somente detecção) ----------
-$zap = "not-installed (requer Docker ou Java 17+; ver README)"
-if (Get-Command docker -ErrorAction SilentlyContinue) { $zap = "docker: ghcr.io/zaproxy/zaproxy:stable" }
+# ---------- 4. OWASP ZAP (pacote Crossplatform + Java 17+) ----------
+function Get-JavaMajor($exe) {
+  # run java directly (no shell): PowerShell 5.1 mangles quoted paths passed through cmd /c
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = $exe; $psi.Arguments = "-version"; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+  $psi.RedirectStandardError = $true; $psi.RedirectStandardOutput = $true
+  try { $proc = [System.Diagnostics.Process]::Start($psi) } catch { return 0 }
+  $out = $proc.StandardError.ReadToEnd() + $proc.StandardOutput.ReadToEnd(); $proc.WaitForExit()
+  if ($out -match 'version "(\d+)(\.(\d+))?') { if ($Matches[1] -eq "1") { return [int]$Matches[3] } else { return [int]$Matches[1] } }
+  return 0
+}
+function Find-Java17 {
+  $cands = @()
+  if ($env:ARES_JAVA) { $cands += $env:ARES_JAVA }
+  if ($env:JAVA_HOME) { $cands += (Join-Path $env:JAVA_HOME "bin\java.exe") }
+  foreach ($base in "C:\Program Files\Java", "C:\Program Files\Eclipse Adoptium", "C:\Program Files\Microsoft", "C:\Program Files\Zulu", "C:\Program Files\Amazon Corretto") {
+    if (Test-Path $base) { Get-ChildItem $base -Directory | Sort-Object Name -Descending | ForEach-Object { $cands += (Join-Path $_.FullName "bin\java.exe") } }
+  }
+  (Get-Command java -All -ErrorAction SilentlyContinue) | ForEach-Object { $cands += $_.Source }
+  foreach ($c in $cands) { if ((Test-Path $c) -and ((Get-JavaMajor $c) -ge 17)) { return $c } }
+  return $null
+}
+$zapDir = Join-Path $Tools "zap"
+$zapJar = Join-Path $zapDir "zap-$ZapVersion.jar"
+$java = Find-Java17
+$zap = "not-installed"
+if (-not $SkipZap) {
+  if (-not $java) {
+    Write-Warning "Java 17+ não encontrado — ZAP não instalado. Instale um JDK 17+ ou defina ARES_JAVA."
+  } elseif ($Force -or -not (Test-Path $zapJar)) {
+    $zip = Join-Path $Tools "ZAP_${ZapVersion}_Crossplatform.zip"
+    Invoke-Download "https://github.com/zaproxy/zaproxy/releases/download/v$ZapVersion/ZAP_${ZapVersion}_Crossplatform.zip" $zip
+    $actual = Get-FileSha256 $zip
+    if ($actual -ne $ZapSha256.ToLower()) { Remove-Item $zip -Force; throw "SHA256 do ZAP não confere ($actual vs $ZapSha256)" }
+    Write-Step "ZAP verificado (sha256 $actual); extraindo"
+    $tmp = Join-Path $Tools "zap-extract"
+    New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+    & tar.exe -xf $zip -C $tmp
+    if ($LASTEXITCODE -ne 0) { throw "falha ao extrair ZAP" }
+    if (Test-Path $zapDir) { Remove-Item $zapDir -Recurse -Force }
+    Move-Item (Get-ChildItem $tmp -Directory | Select-Object -First 1).FullName $zapDir
+    Remove-Item $tmp -Recurse -Force; Remove-Item $zip -Force
+  }
+  if ($java -and (Test-Path $zapJar)) { $zap = "installed" }
+}
+if ($zap -ne "installed" -and (Get-Command docker -ErrorAction SilentlyContinue)) { $zap = "docker: ghcr.io/zaproxy/zaproxy:stable" }
+Write-Step "ZAP: $zap (java: $java)"
 
 # ---------- 5. tools-registry.yaml ----------
 $reg = @"
@@ -116,6 +163,10 @@ codeql:
   version: '$cqVer'
 zap:
   status: '$zap'
+  path: '$zapJar'
+  version: '$ZapVersion'
+  java: '$java'
+  home: '$(Join-Path $Tools "zap-home")'
 "@
 $regPath = Join-Path $Root "manifests\tools-registry.yaml"
 [IO.File]::WriteAllText($regPath, $reg, (New-Object Text.UTF8Encoding $false))

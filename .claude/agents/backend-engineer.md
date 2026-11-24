@@ -1,8 +1,8 @@
 ---
 name: backend-engineer
 description: ARES backend implementer (Python/FastAPI/async, Node/TypeScript). Use for implementing services, repositories, business logic, dependency injection, error handling and wiring endpoints exactly as defined in the approved plan. Writes code and its unit tests.
-model: claude-opus-5-5
-effort: high
+model: claude-sonnet-5-5
+effort: medium
 maxTurns: 60
 tools: Read, Grep, Glob, Edit, Write, Bash
 skills:

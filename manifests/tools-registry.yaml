@@ -1,4 +1,4 @@
-# Gerado por install-tools.ps1 em 2026-11-24T10:50:40. Não editar à mão.
+# Gerado por install-tools.ps1 em 2026-11-24T11:28:27. Não editar à mão.
 tools_root: 'C:\Users\Athos\.ares\tools'
 python_venv: 'C:\Users\Athos\.ares\tools\venv'
 python: 'C:\Users\Athos\.ares\tools\venv\Scripts\python.exe'
@@ -16,4 +16,8 @@ codeql:
   path: 'C:\Users\Athos\.ares\tools\codeql\codeql.exe'
   version: '2.27.6'
 zap:
-  status: 'not-installed (requer Docker ou Java 17+; ver README)'
+  status: 'installed'
+  path: 'C:\Users\Athos\.ares\tools\zap\zap-2.17.0.jar'
+  version: '2.17.0'
+  java: 'C:\Program Files\Java\jdk-17\bin\java.exe'
+  home: 'C:\Users\Athos\.ares\tools\zap-home'

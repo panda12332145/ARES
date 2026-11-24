@@ -1,7 +1,7 @@
 ---
 name: remediation-engineer
 description: ARES remediation engineer. Use in the remediation stage to fix findings from the latest REVIEW-NNN.json according to the remediation plan — reproduce each issue with a failing regression test first, then apply the minimal secure fix without regressions.
-model: claude-opus-5-5
+model: claude-sonnet-5-5
 effort: high
 maxTurns: 60
 tools: Read, Grep, Glob, Edit, Write, Bash

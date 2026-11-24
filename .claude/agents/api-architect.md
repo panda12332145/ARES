@@ -1,7 +1,7 @@
 ---
 name: api-architect
 description: ARES API architect. Use to define or change API contracts (REST/GraphQL) — resources, methods, status codes, error format, pagination, idempotency, versioning, OpenAPI, and per-endpoint authorization rules — contract-first, before implementation, and to validate that implementations match the contract.
-model: claude-opus-5-5
+model: claude-sonnet-5-5
 effort: high
 maxTurns: 40
 tools: Read, Grep, Glob, Edit, Write

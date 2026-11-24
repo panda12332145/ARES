@@ -23,7 +23,7 @@ routes:
     skills: [api-testing, contract-testing, performance-testing]
   - task: Rodar scanners (Semgrep, CodeQL, pip-audit, OSV, ZAP) e testes com evidência
     agent: scanner-runner
-    skills: [semgrep, codeql, sarif-parsing]
+    skills: []  # Haiku/low: só executa os scripts (que já aplicam a metodologia semgrep/codeql); triagem fica com vulnerability-researcher
   - task: Investigar SQL injection, command injection, taint flows, variantes
     agent: vulnerability-researcher
     skills: [auditing-code-for-vulnerabilities, sarif-parsing, reviewing-code-changes]

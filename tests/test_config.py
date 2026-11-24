@@ -30,9 +30,15 @@ def test_twelve_agents():
 def test_agent_frontmatter(agent):
     fm = frontmatter(agent)
     assert fm["name"] == agent.stem
-    assert fm["model"] == "claude-opus-5-5"
-    assert fm["effort"] in {"medium", "high"}
     assert fm["description"] and fm["tools"]
+    # política: teto Opus 5.5/high, piso Haiku 5.5, Sonnet 5.5 entre medium e high
+    allowed = {
+        "claude-opus-5-5": {"low", "medium", "high"},
+        "claude-sonnet-5-5": {"medium", "high"},
+        "claude-haiku-5-5": {"low", "medium", "high"},
+    }
+    assert fm["model"] in allowed, f"{agent.stem}: modelo fora da política ({fm['model']})"
+    assert fm["effort"] in allowed[fm["model"]], f"{agent.stem}: esforço {fm['effort']} fora da faixa de {fm['model']}"
     for s in fm.get("skills", []):
         assert (SKILLS_DIR / s / "SKILL.md").exists(), f"{agent.stem}: skill inexistente {s}"
 
@@ -41,7 +47,14 @@ def test_registry_matches_agents():
     reg = yaml.safe_load((REPO / "manifests" / "agents-registry.yaml").read_text(encoding="utf-8"))["agents"]
     assert set(reg) == {a.stem for a in AGENTS}
     for a in AGENTS:
-        assert reg[a.stem]["skills"] == frontmatter(a).get("skills", []), a.stem
+        fm = frontmatter(a)
+        assert reg[a.stem]["skills"] == fm.get("skills", []), a.stem
+        assert (reg[a.stem]["model"], reg[a.stem]["effort"]) == (fm["model"], fm["effort"]), a.stem
+
+
+def test_model_mix_is_not_all_opus():
+    models = [frontmatter(a)["model"] for a in AGENTS]
+    assert models.count("claude-opus-5-5") <= 4, "Opus reservado para planejamento, auditoria e veredito final"
 
 
 def test_routing_skills_exist():

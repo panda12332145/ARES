@@ -1,8 +1,8 @@
 ---
 name: database-engineer
 description: ARES database engineer (PostgreSQL, SQLite, SQLAlchemy/Alembic, Prisma). Use for schema design, migrations (up and down), indexes, constraints, repository queries and database tests. Runs before endpoints that depend on the data model.
-model: claude-opus-5-5
-effort: high
+model: claude-sonnet-5-5
+effort: medium
 maxTurns: 50
 tools: Read, Grep, Glob, Edit, Write, Bash
 skills:
