@@ -1,0 +1,18 @@
+# ARES — registro dos agentes (.claude/agents/*.md). Mantido em sincronia com o frontmatter; o teste
+# tests/test_config.py confere se cada skill citada existe.
+defaults:
+  model: claude-opus-5-5
+  effort: high
+agents:
+  planner:                  {phase: planning,        writes: [audit/plans],                    shell: false, skills: [ares-plan, api-and-interface-design, architecture-patterns, security-and-hardening]}
+  backend-engineer:         {phase: implementation,  writes: [workspace/projetos],             shell: true,  skills: [fastapi-templates, async-python-patterns, architecture-patterns, test-driven-development]}
+  api-architect:            {phase: implementation,  writes: [workspace/projetos],             shell: false, skills: [api-and-interface-design, owasp-api, contract-testing]}
+  database-engineer:        {phase: implementation,  writes: [workspace/projetos],             shell: true,  skills: [database-testing, architecture-patterns, async-python-patterns]}
+  test-engineer:            {phase: testing,         writes: [workspace/projetos],             shell: true,  skills: [python-testing-patterns, test-driven-development, debugging-and-error-recovery]}
+  api-test-engineer:        {phase: testing,         writes: [workspace/projetos],             shell: true,  skills: [api-testing, contract-testing, performance-testing]}
+  security-auditor:         {phase: security_review, writes: [audit/findings],                 shell: false, skills: [owasp-api, owasp-web, security-testing, security-and-hardening]}
+  vulnerability-researcher: {phase: security_review, writes: [audit/findings],                 shell: false, skills: [auditing-code-for-vulnerabilities, reviewing-code-changes, sarif-parsing, auditing-supply-chain]}
+  scanner-runner:           {phase: any,             writes: [],                               shell: scripts-only, effort: medium, skills: [semgrep, codeql, sarif-parsing]}
+  api-pentester:            {phase: security_review, writes: [audit/findings, audit/evidence/api-tests], shell: targets-only, skills: [testing-apis, owasp-api, security-testing]}
+  remediation-engineer:     {phase: remediation,     writes: [workspace/projetos],             shell: true,  skills: [test-driven-development, security-and-hardening, owasp-api, debugging-and-error-recovery, fastapi-templates]}
+  final-reviewer:           {phase: final_review,    writes: [audit/reports, audit/findings],  shell: false, skills: [code-review-and-quality, reviewing-code-changes, owasp-api, security-testing]}

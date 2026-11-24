@@ -1,0 +1,86 @@
+#!/usr/bin/env python
+"""Gera audit/reports/FINAL-REPORT.md a partir do estado, dos reviews e das evidências REAIS registradas.
+
+Uso: python .claude/scripts/generate-report.py [--out audit/reports/FINAL-REPORT.md]
+O relatório separa: implementado / testado / não testado / falhou / bloqueado / requer verificação manual.
+Nada aqui é inventado: seções sem evidência aparecem como 'não executado'.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _runlib as R  # noqa: E402
+
+core = R.core
+
+
+def latest(kind: str) -> dict | None:
+    base = core.AUDIT / "evidence" / kind
+    runs = sorted((d for d in base.iterdir() if d.is_dir() and (d / "summary.json").exists()), key=lambda d: d.name) if base.exists() else []
+    if not runs:
+        return None
+    data = json.loads((runs[-1] / "summary.json").read_text(encoding="utf-8"))
+    data["_dir"] = R.rel(runs[-1])
+    return data
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default="audit/reports/FINAL-REPORT.md")
+    a = ap.parse_args()
+    st = core.load_state()
+    if not st:
+        sys.exit("ERRO: nenhuma execução ARES registrada")
+    L = [f"# Relatório final — {st['run_id']}", "",
+         f"- Pedido: {st['request']}", f"- Modo: {st['mode']} | Projeto: {st.get('project') or '-'}",
+         f"- Etapa final: **{st['stage']}** | Ciclos de remediação: {st['cycle']}/{st['max_cycles']}",
+         f"- Plano: {st['plan']['id']} — aprovado por {st['plan']['approved_by']} em {st['plan']['approved_at']}",
+         f"- Revisão final: {st['final_review']['verdict'] or 'não realizada'}", ""]
+
+    L += ["## Testes", ""]
+    for kind, title in (("pytest", "Unitários/integração"), ("api-tests", "API/contrato")):
+        s = latest(kind)
+        L.append(f"- {title}: " + (f"**{s.get('status')}** {s.get('counts', '')} — evidência `{s['_dir']}`" if s else "não executado"))
+    L += ["", "## Análise estática e dependências", ""]
+    s = latest("sast")
+    if s:
+        L.append(f"- SAST: {s['results'].get('total')} achado(s) deduplicado(s), por nível {s['results'].get('by_level', '-')} — `{s['_dir']}`")
+        for r in s["runs"]:
+            L.append(f"  - {r['tool']}: {r['status']}" + (f" ({r.get('reason')})" if r.get("reason") else ""))
+    else:
+        L.append("- SAST: não executado")
+    s = latest("deps")
+    L.append(f"- Dependências: {s['total_vulnerabilities']} vulnerabilidade(s) — `{s['_dir']}`" if s else "- Dependências: não executado")
+    s = latest("dast")
+    L.append(f"- DAST: {s.get('status')} {('— ' + s.get('reason', '')) if s.get('reason') else ''} — `{s['_dir']}`" if s else "- DAST: não executado")
+
+    L += ["", "## Achados de segurança", ""]
+    if st["reviews"]:
+        last = st["reviews"][-1]
+        review = json.loads((R.ROOT / last["path"]).read_text(encoding="utf-8"))
+        L += [f"Último review: `{last['path']}` (ciclo {last['cycle']}) — resumo {review.get('summary')}", "",
+              "| ID | Severidade | Confiança | Status | Título | Local |", "|---|---|---|---|---|---|"]
+        for f in review.get("findings", []):
+            L.append(f"| {f['id']} | {f['severity']} | {f['confidence']} | {f['status']} | {f['title']} | {f.get('affected_file')}:{f.get('line') or ''} |")
+        L += ["", "Etapas do review:"] + [f"- {c['name']}: {c['status']}" for c in review.get("checks", [])]
+    else:
+        L.append("Nenhum review registrado.")
+    if st["accepted_risks"]:
+        L += ["", "## Riscos aceitos pelo usuário", ""] + [f"- {r['id']}: {r['reason']} ({r['by']}, {r['ts']})" for r in st["accepted_risks"]]
+    L += ["", "## Histórico de etapas", ""] + [f"- {h['ts']} {h['from']} → {h['to']} ({h['actor']}) {h['note']}" for h in st["history"]]
+    L += ["", "## Limites", "",
+          "Este relatório lista o que foi executado e verificado. Não prova ausência de vulnerabilidades. "
+          "Itens 'não executado' exigem verificação manual antes de produção."]
+    out = R.ROOT / a.out
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(L) + "\n", encoding="utf-8")
+    print(f"[ARES] relatório: {R.rel(out)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

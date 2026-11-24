@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "model": "claude-opus-5-5",
+  "effortLevel": "high",
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/.env.production)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(**/*.pfx)",
+      "Read(**/id_rsa*)",
+      "Read(**/id_ed25519*)",
+      "Edit(./audit/state.json)",
+      "Write(./audit/state.json)",
+      "Edit(./manifests/skills-lock.yaml)",
+      "Write(./manifests/skills-lock.yaml)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(docker run *)",
+      "Bash(pip install *)",
+      "Bash(npm install *)"
+    ],
+    "allow": [
+      "Bash(python .claude/scripts/ares.py status*)",
+      "Bash(python .claude/scripts/ares.py init *)",
+      "Bash(python .claude/scripts/ares.py submit-plan *)",
+      "Bash(python .claude/scripts/ares.py advance *)",
+      "Bash(python .claude/scripts/ares.py record-tests *)",
+      "Bash(python .claude/scripts/ares.py record-review *)",
+      "Bash(python .claude/scripts/ares.py record-final *)",
+      "Bash(python .claude/scripts/run-sast.py *)",
+      "Bash(python .claude/scripts/run-deps.py *)",
+      "Bash(python .claude/scripts/run-tests.py *)",
+      "Bash(python .claude/scripts/run-api-tests.py *)",
+      "Bash(python .claude/scripts/validate-findings.py *)",
+      "Bash(python .claude/scripts/generate-report.py*)",
+      "Read(./audit/**)",
+      "Read(./workspace/**)",
+      "Write(./audit/plans/**)",
+      "Write(./audit/findings/**)",
+      "Write(./audit/reports/**)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill-integrity.py\"", "timeout": 60 }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/user-prompt-submit.py\"", "timeout": 30 }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Read|Grep|Bash|PowerShell",
+        "hooks": [
+          { "type": "command", "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/pre-tool-check.py\"", "timeout": 30 }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task|Skill",
+        "hooks": [
+          { "type": "command", "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/audit-log.py\"", "timeout": 15 }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/audit-log.py\"", "timeout": 15 }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-validation.py\"", "timeout": 30 }
+        ]
+      }
+    ]
+  }
+}

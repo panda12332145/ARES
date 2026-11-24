@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ares/review.schema.json",
+  "title": "ARES security review",
+  "type": "object",
+  "required": ["review_id", "run_id", "cycle", "created_at", "status", "summary", "checks", "findings"],
+  "properties": {
+    "review_id": {"type": "string", "pattern": "^REVIEW-\\d{3,}$"},
+    "run_id": {"type": "string"},
+    "cycle": {"type": "integer", "minimum": 0},
+    "created_at": {"type": "string"},
+    "previous_review": {"type": ["string", "null"]},
+    "status": {"enum": ["clean", "findings_detected", "incomplete"]},
+    "summary": {
+      "type": "object",
+      "required": ["critical", "high", "medium", "low", "informational"],
+      "properties": {
+        "critical": {"type": "integer", "minimum": 0},
+        "high": {"type": "integer", "minimum": 0},
+        "medium": {"type": "integer", "minimum": 0},
+        "low": {"type": "integer", "minimum": 0},
+        "informational": {"type": "integer", "minimum": 0}
+      }
+    },
+    "checks": {
+      "type": "array",
+      "description": "As 7 etapas do ares-review e o que de fato rodou",
+      "items": {
+        "type": "object",
+        "required": ["name", "status"],
+        "properties": {
+          "name": {"enum": ["code_review", "sast", "dependencies", "owasp_audit", "api_pentest", "tests", "independent_review"]},
+          "status": {"enum": ["executed", "not_run", "failed", "not_applicable"]},
+          "evidence": {"type": ["string", "null"]},
+          "notes": {"type": "string"}
+        }
+      }
+    },
+    "findings": {"type": "array", "items": {"$ref": "#/$defs/finding"}}
+  },
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "required": ["id", "title", "severity", "confidence", "category", "affected_file", "evidence", "impact", "recommendation", "status"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^ARES-(SEC|QA|ARC|DEP)-\\d{3,}$"},
+        "title": {"type": "string", "minLength": 5},
+        "severity": {"enum": ["critical", "high", "medium", "low", "informational"]},
+        "severity_rationale": {"type": "string"},
+        "confidence": {"enum": ["confirmed", "likely", "theoretical"]},
+        "category": {"type": "string"},
+        "cwe": {"type": "string", "pattern": "^CWE-\\d+$"},
+        "owasp": {"type": "string"},
+        "affected_file": {"type": "string"},
+        "affected_function": {"type": "string"},
+        "line": {"type": ["integer", "null"]},
+        "prerequisites": {"type": "string"},
+        "evidence": {"type": "string", "minLength": 5, "description": "Teste, requisição, saída de scanner ou trecho que comprova. Caminho em audit/evidence quando houver."},
+        "impact": {"type": "string"},
+        "recommendation": {"type": "string"},
+        "regression_test": {"type": ["string", "null"]},
+        "source": {"enum": ["manual", "semgrep", "codeql", "pip-audit", "osv-scanner", "zap", "test"]},
+        "status": {"enum": ["open", "fixed", "persists", "reappeared", "accepted", "false_positive", "unverified"]},
+        "verification": {"type": ["string", "null"], "description": "Obrigatório quando status=fixed: como foi revalidado"},
+        "first_seen": {"type": "string"},
+        "last_seen": {"type": "string"}
+      },
+      "allOf": [
+        {"if": {"properties": {"status": {"const": "fixed"}}}, "then": {"required": ["verification", "regression_test"]}},
+        {"if": {"properties": {"confidence": {"const": "confirmed"}}}, "then": {"properties": {"evidence": {"minLength": 15}}}}
+      ]
+    }
+  }
+}

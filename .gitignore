@@ -1,0 +1,23 @@
+# runtime state and generated evidence (keep folders, not contents)
+audit/state.json
+audit/hook-state.json
+audit/*.tmp
+audit/history/*.jsonl
+audit/history/state-*.json
+audit/evidence/*/*
+!audit/evidence/*/.gitkeep
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+# secrets never belong here
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# projects keep their own git repos
+workspace/projetos/*
+!workspace/projetos/.gitkeep

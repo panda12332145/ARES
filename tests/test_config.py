@@ -1,0 +1,81 @@
+"""Static checks of the ARES configuration (real repo files, read-only)."""
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+
+import pytest
+import yaml
+
+from conftest import HOOKS, REPO
+
+AGENTS = sorted((REPO / ".claude" / "agents").glob("*.md"))
+SKILLS_DIR = REPO / ".claude" / "skills"
+
+
+def frontmatter(path):
+    text = path.read_text(encoding="utf-8")
+    m = re.match(r"^---\r?\n(.*?)\r?\n---\r?\n", text, re.DOTALL)
+    assert m, f"sem frontmatter: {path}"
+    return yaml.safe_load(m.group(1))
+
+
+def test_twelve_agents():
+    assert len(AGENTS) == 12
+
+
+@pytest.mark.parametrize("agent", AGENTS, ids=lambda p: p.stem)
+def test_agent_frontmatter(agent):
+    fm = frontmatter(agent)
+    assert fm["name"] == agent.stem
+    assert fm["model"] == "claude-opus-5-5"
+    assert fm["effort"] in {"medium", "high"}
+    assert fm["description"] and fm["tools"]
+    for s in fm.get("skills", []):
+        assert (SKILLS_DIR / s / "SKILL.md").exists(), f"{agent.stem}: skill inexistente {s}"
+
+
+def test_registry_matches_agents():
+    reg = yaml.safe_load((REPO / "manifests" / "agents-registry.yaml").read_text(encoding="utf-8"))["agents"]
+    assert set(reg) == {a.stem for a in AGENTS}
+    for a in AGENTS:
+        assert reg[a.stem]["skills"] == frontmatter(a).get("skills", []), a.stem
+
+
+def test_routing_skills_exist():
+    routes = yaml.safe_load((REPO / "manifests" / "routing.yaml").read_text(encoding="utf-8"))["routes"]
+    agents = {a.stem for a in AGENTS}
+    for r in routes:
+        assert r["agent"] in agents
+        for s in r["skills"]:
+            assert (SKILLS_DIR / s / "SKILL.md").exists(), s
+
+
+@pytest.mark.parametrize("skill", sorted(p.parent.name for p in SKILLS_DIR.glob("*/SKILL.md")))
+def test_skill_frontmatter(skill):
+    fm = frontmatter(SKILLS_DIR / skill / "SKILL.md")
+    assert fm.get("name", skill) == skill
+    assert fm.get("description")
+
+
+def test_settings_hooks_reference_existing_files():
+    s = json.loads((REPO / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    assert s["model"] == "claude-opus-5-5" and s["effortLevel"] == "high"
+    cmds = [h["command"] for ev in s["hooks"].values() for grp in ev for h in grp["hooks"]]
+    for c in cmds:
+        script = re.search(r"\.claude/hooks/([\w-]+\.py)", c).group(1)
+        assert (HOOKS / script).exists(), script
+
+
+def test_vendored_skills_match_lock():
+    r = subprocess.run([sys.executable, str(HOOKS / "skill-integrity.py"), "--check"], capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stdout
+
+
+def test_lock_lists_24_pinned_skills():
+    lock = yaml.safe_load((REPO / "manifests" / "skills-lock.yaml").read_text(encoding="utf-8"))
+    assert len(lock["skills"]) == 24
+    for s in lock["skills"]:
+        assert re.fullmatch(r"[0-9a-f]{40}", s["commit"]) and s["reviewed"] is True

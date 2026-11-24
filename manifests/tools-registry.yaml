@@ -1,0 +1,19 @@
+# Gerado por install-tools.ps1 em 2026-11-24T10:50:40. Não editar à mão.
+tools_root: 'C:\Users\Athos\.ares\tools'
+python_venv: 'C:\Users\Athos\.ares\tools\venv'
+python: 'C:\Users\Athos\.ares\tools\venv\Scripts\python.exe'
+semgrep:
+  path: 'C:\Users\Athos\.ares\tools\venv\Scripts\semgrep.exe'
+  version: '1.186.0'
+pip_audit:
+  path: 'C:\Users\Athos\.ares\tools\venv\Scripts\pip-audit.exe'
+pytest:
+  path: 'C:\Users\Athos\.ares\tools\venv\Scripts\pytest.exe'
+osv_scanner:
+  path: 'C:\Users\Athos\.ares\tools\osv-scanner\osv-scanner.exe'
+  version: 'osv-scanner version: 2.7.1'
+codeql:
+  path: 'C:\Users\Athos\.ares\tools\codeql\codeql.exe'
+  version: '2.27.6'
+zap:
+  status: 'not-installed (requer Docker ou Java 17+; ver README)'

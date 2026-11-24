@@ -1,0 +1,85 @@
+#!/usr/bin/env python
+"""ARES controller CLI.
+
+Comandos para o Claude/orquestrador:
+  init "<pedido>" [--mode develop|audit] [--project workspace/projetos/X] [--max-cycles 5] [--force]
+  status [--json]
+  submit-plan audit/plans/PLAN-001.md
+  advance --to <etapa> [--note ...]
+  record-tests --result passed|failed --evidence <caminho>
+  record-review audit/findings/REVIEW-001.json
+  record-final --verdict approved|rejected [--report audit/reports/FINAL-REPORT.md]
+
+Comandos PRIVILEGIADOS (somente o usuário; o hook pre-tool-check bloqueia se o Claude tentar):
+  approve PLAN-001 | accept-risk ARES-SEC-001 --reason "..." | unblock [--extra 2] | abort | pause | resume
+No chat, o usuário usa as frases: "aprovo PLAN-001", "aceito risco ARES-SEC-001 <motivo>",
+"desbloquear ares +2", "abortar ares", "pausar ares", "retomar ares".
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ares_core as core  # noqa: E402
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="ares.py", description="Controlador de estado do ARES")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    p = sub.add_parser("init"); p.add_argument("request"); p.add_argument("--mode", default="develop", choices=["develop", "audit"])
+    p.add_argument("--project", default=""); p.add_argument("--max-cycles", type=int, default=5); p.add_argument("--force", action="store_true")
+    p = sub.add_parser("status"); p.add_argument("--json", action="store_true")
+    p = sub.add_parser("submit-plan"); p.add_argument("path")
+    p = sub.add_parser("advance"); p.add_argument("--to", required=True, choices=core.STAGES); p.add_argument("--note", default="")
+    p = sub.add_parser("record-tests"); p.add_argument("--result", required=True, choices=["passed", "failed"]); p.add_argument("--evidence", default="")
+    p = sub.add_parser("record-review"); p.add_argument("path")
+    p = sub.add_parser("record-final"); p.add_argument("--verdict", required=True, choices=["approved", "rejected"]); p.add_argument("--report", default="")
+    # privileged
+    p = sub.add_parser("approve"); p.add_argument("plan_id")
+    p = sub.add_parser("accept-risk"); p.add_argument("finding_id"); p.add_argument("--reason", required=True)
+    p = sub.add_parser("unblock"); p.add_argument("--extra", type=int, default=2)
+    sub.add_parser("abort"); sub.add_parser("pause"); sub.add_parser("resume")
+
+    a = ap.parse_args(argv)
+    try:
+        if a.cmd == "init":
+            st = core.init_run(a.request, a.mode, a.project, a.max_cycles, a.force)
+        elif a.cmd == "status":
+            st = core.load_state()
+            print(json.dumps(st, indent=2, ensure_ascii=False) if a.json else core.status_text(st))
+            return 0
+        elif a.cmd == "submit-plan":
+            st = core.submit_plan(a.path)
+        elif a.cmd == "advance":
+            st = core.advance(a.to, a.note)
+        elif a.cmd == "record-tests":
+            st = core.record_tests(a.result, a.evidence)
+        elif a.cmd == "record-review":
+            st = core.record_review(a.path)
+        elif a.cmd == "record-final":
+            st = core.record_final(a.verdict, a.report)
+        elif a.cmd == "approve":
+            st = core.approve(a.plan_id, actor="user-terminal")
+        elif a.cmd == "accept-risk":
+            st = core.accept_risk(a.finding_id, a.reason, actor="user-terminal")
+        elif a.cmd == "unblock":
+            st = core.unblock(a.extra, actor="user-terminal")
+        elif a.cmd == "abort":
+            st = core.abort(actor="user-terminal")
+        elif a.cmd in ("pause", "resume"):
+            st = core.set_paused(a.cmd == "pause")
+        else:  # pragma: no cover
+            ap.error("comando desconhecido")
+    except core.AresError as e:
+        print(f"ERRO: {e}", file=sys.stderr)
+        return 2
+    print(core.status_text(st))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,54 @@
+# ARES — matriz de roteamento: tarefa identificada -> agente -> skills.
+# O orquestrador (/ares) e o planner usam esta tabela. Cada agente recebe SÓ as skills listadas aqui
+# (pré-carregadas pelo campo `skills:` do agente; as extras abaixo são chamadas sob demanda).
+routes:
+  - task: Criar ou alterar contrato de API REST/GraphQL
+    agent: api-architect
+    skills: [api-and-interface-design, owasp-api, contract-testing]
+  - task: Implementar backend FastAPI / serviços / regras de negócio
+    agent: backend-engineer
+    skills: [fastapi-templates, async-python-patterns, architecture-patterns, test-driven-development]
+  - task: Implementar autenticação/autorização (JWT, sessões, RBAC)
+    agent: backend-engineer
+    then: security-auditor
+    skills: [fastapi-templates, security-and-hardening, owasp-api]
+  - task: Modelar banco, migrations, índices, queries
+    agent: database-engineer
+    skills: [database-testing, architecture-patterns]
+  - task: Testes unitários, integração, regressão
+    agent: test-engineer
+    skills: [python-testing-patterns, test-driven-development, debugging-and-error-recovery]
+  - task: Testes de endpoints, contrato e desempenho
+    agent: api-test-engineer
+    skills: [api-testing, contract-testing, performance-testing]
+  - task: Rodar scanners (Semgrep, CodeQL, pip-audit, OSV, ZAP) e testes com evidência
+    agent: scanner-runner
+    skills: [semgrep, codeql, sarif-parsing]
+  - task: Investigar SQL injection, command injection, taint flows, variantes
+    agent: vulnerability-researcher
+    skills: [auditing-code-for-vulnerabilities, sarif-parsing, reviewing-code-changes]
+  - task: Investigar XSS, CSRF, configuração, headers, segredos
+    agent: security-auditor
+    skills: [owasp-web, security-testing, security-and-hardening]
+  - task: Procurar BOLA/IDOR, BFLA, mass assignment, bypass de auth/rate limit (ativo)
+    agent: api-pentester
+    skills: [testing-apis, owasp-api, security-testing]
+  - task: Verificar dependências e cadeia de suprimentos
+    agent: vulnerability-researcher
+    skills: [auditing-supply-chain, supply-chain-risk-auditor]
+  - task: Corrigir vulnerabilidade / bug encontrado
+    agent: remediation-engineer
+    skills: [test-driven-development, security-and-hardening, owasp-api, debugging-and-error-recovery]
+  - task: Depurar falha de teste ou erro em produção local
+    agent: test-engineer
+    skills: [debugging-and-error-recovery, python-testing-patterns]
+  - task: Revisão final independente
+    agent: final-reviewer
+    skills: [code-review-and-quality, reviewing-code-changes, owasp-api, security-testing]
+
+# Ordem típica (develop): database-engineer -> backend-engineer (repos/serviços) -> api-architect (contrato)
+# -> backend-engineer (endpoints) -> test-engineer -> api-test-engineer -> [security_review] -> ...
+parallel_rules:
+  - Agentes somente-leitura (security-auditor, vulnerability-researcher, api-pentester, final-reviewer) podem rodar em paralelo.
+  - scanner-runner pode rodar SAST e deps em paralelo (duas chamadas simultâneas).
+  - Agentes que escrevem nos mesmos arquivos rodam em sequência; tarefas em arquivos disjuntos podem usar isolation worktree.

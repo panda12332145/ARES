@@ -1,0 +1,7 @@
+# ARES — alvos AUTORIZADOS para testes ativos (pentest de API, DAST/ZAP, testes HTTP ao vivo).
+# Só o usuário edita este arquivo (protegido pelo hook). Inclua apenas sistemas seus ou com autorização
+# por escrito, de preferência homologação com dados descartáveis. Nunca produção.
+allowed_targets:
+  - http://127.0.0.1
+  - http://localhost
+  - http://host.docker.internal

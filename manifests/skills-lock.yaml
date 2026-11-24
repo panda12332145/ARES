@@ -1,0 +1,356 @@
+# ARES — skills de terceiros fixadas por commit. Gerado por vendor_skills.py.
+# hook skill-integrity.py compara os sha256 abaixo a cada início de sessão.
+# Para atualizar: escolha novo SHA, revise o diff, rode o vendorizador de novo.
+skills:
+  - name: fastapi-templates
+    group: backend
+    repository: https://github.com/wshobson/agents
+    commit: 34e50fee32114afd9475f25d81492712f08cb71c
+    path: plugins/api-scaffolding/skills/fastapi-templates
+    license: MIT
+    reviewed: true
+    files:
+      LICENSE.upstream: 402666abc624142a13aaf2a6fbeb46bd03b9f9dd53f77704991244134fe8169a
+      references/details.md: 61af24f0ced258b8553f13bc3c9a55279bcc2d65b006cff1ecc3341c42d3eb36
+      SKILL.md: 89446caaa5f3dcfbc93706552e171ece4805739c589168cd61909ab6b4cfb363
+      SOURCE.md: 71100365131a2ffd625e507b67ab222986717ed2d8929235e2c8a52e0bc9b596
+  - name: async-python-patterns
+    group: backend
+    repository: https://github.com/wshobson/agents
+    commit: 34e50fee32114afd9475f25d81492712f08cb71c
+    path: plugins/python-development/skills/async-python-patterns
+    license: MIT
+    reviewed: true
+    files:
+      LICENSE.upstream: 402666abc624142a13aaf2a6fbeb46bd03b9f9dd53f77704991244134fe8169a
+      references/details.md: e3a540f0fcf8006d299654eb0a8643b0b98337dbcc547b5811d73503ba62e6dd
+      SKILL.md: 79a6933a2fa5a29f8034210d1d48148c17f0874c91ebce8e144a24377f38ebfe
+      SOURCE.md: f2526413c60b0d0b0fa63af62f6157fd26f8ec8b5725d063f12c21aec74f83c5
+  - name: python-testing-patterns
+    group: backend
+    repository: https://github.com/wshobson/agents
+    commit: 34e50fee32114afd9475f25d81492712f08cb71c
+    path: plugins/python-development/skills/python-testing-patterns
+    license: MIT
+    reviewed: true
+    files:
+      LICENSE.upstream: 402666abc624142a13aaf2a6fbeb46bd03b9f9dd53f77704991244134fe8169a
+      references/advanced-patterns.md: 0c72b78ec5fec8c18513dcb070c35758e3d88572e0cb0313eb1a2dd35c99bb81
+      references/details.md: fbe90a091ff09884b19b22a4e731f20d232073168fb90caabc507c934e2b0541
+      SKILL.md: b8de620ec467d9bc0b935bab2843e9a3a174427dfeefa556d69b82df9eb4127c
+      SOURCE.md: af7449283479698b6a1e724c6231a34107018d172a5ad905a997946f35251494
+  - name: architecture-patterns
+    group: backend
+    repository: https://github.com/wshobson/agents
+    commit: 34e50fee32114afd9475f25d81492712f08cb71c
+    path: plugins/backend-development/skills/architecture-patterns
+    license: MIT
+    reviewed: true
+    files:
+      LICENSE.upstream: 402666abc624142a13aaf2a6fbeb46bd03b9f9dd53f77704991244134fe8169a
+      references/advanced-patterns.md: 5cd96addea4f94cb126df81f13751d7208f9bf964315dc170fa7f0cd1e831b52
+      references/details.md: 0faee867e3b41515fd9a0023e3b9a896df6825f2030bcdc167f2354d6a85b454
+      SKILL.md: fb3ea9a26405bc82b8bbbfd2250f15fb13995d09ae4ade999058633044a01562
+      SOURCE.md: 3e52a0d7e1367c75aa9bf9495bf73b8d8462b07efca9fe170f1988fa5814d196
+  - name: api-and-interface-design
+    group: backend
+    repository: https://github.com/addyosmani/agent-skills
+    commit: e997ac5b9a74eab332d5e9793bb38a38c8cfdd74
+    path: skills/api-and-interface-design
+    license: MIT
+    reviewed: true
+    files:
+      LICENSE.upstream: b88ef8718459d5b5aabb1943cb8f4fd57963422f2d98a801dac814fea53932c8
+      SKILL.md: cc5e2166c484b2c297e8253f56e7525e5031f81d66101ca4e760ef378ea6bad0
+      SOURCE.md: 2239d3973ab730bace713aad9cdc69fbd70907fd79ba95fb89563f8faefcc574
+  - name: test-driven-development
+    group: quality
+    repository: https://github.com/addyosmani/agent-skills
+    commit: e997ac5b9a74eab332d5e9793bb38a38c8cfdd74
+    path: skills/test-driven-development
+    license: MIT
+    reviewed: true
+    files:
+      LICENSE.upstream: b88ef8718459d5b5aabb1943cb8f4fd57963422f2d98a801dac814fea53932c8
+      references/shared/testing-patterns.md: 8607fda9150f639eae3097d322399e08c5978cce56fe3a3c6291553cb89edf88
+      SKILL.md: e091e4569a448c03bce50e2eef565f10c04a24d58392b454ae625804132f2ac0
+      SOURCE.md: 81af374b127838dcedd6456eb08e628a0f0b07b20919a8515cf573c4e7162f97
+  - name: debugging-and-error-recovery
+    group: quality
+    repository: https://github.com/addyosmani/agent-skills
+    commit: e997ac5b9a74eab332d5e9793bb38a38c8cfdd74
+    path: skills/debugging-and-error-recovery
+    license: MIT
+    reviewed: true
+    files:
+      LICENSE.upstream: b88ef8718459d5b5aabb1943cb8f4fd57963422f2d98a801dac814fea53932c8
+      SKILL.md: 95e393819043b50b3ba6f4d89f0fea620d03e560eb52b592b3eb7a41836aaea1
+      SOURCE.md: 8a521473831f4f73fc597a9f13f299916a8a533f49d2e97c587ccf8a4f88f0ec
+  - name: code-review-and-quality
+    group: quality
+    repository: https://github.com/addyosmani/agent-skills
+    commit: e997ac5b9a74eab332d5e9793bb38a38c8cfdd74
+    path: skills/code-review-and-quality
+    license: MIT
+    reviewed: true
+    files:
+      LICENSE.upstream: b88ef8718459d5b5aabb1943cb8f4fd57963422f2d98a801dac814fea53932c8
+      references/shared/performance-checklist.md: ce946457d4a502846e781a2747cf6af50bcc79b1957a66dc024f50557e8982e1
+      references/shared/security-checklist.md: 594615c28ae13b90c53bf723aa5d43fd96dc2f0e707b3f56727dc91243a2815a
+      SKILL.md: bf8aed920c98c5636a6d3417a09ab23cc33b0e5fc05853fc9744e12f36183366
+      SOURCE.md: 5f7f7086ef05ad7631b9667a60cd694f71891ca23dd704c815f3818c2adb3d1b
+  - name: security-and-hardening
+    group: appsec
+    repository: https://github.com/addyosmani/agent-skills
+    commit: e997ac5b9a74eab332d5e9793bb38a38c8cfdd74
+    path: skills/security-and-hardening
+    license: MIT
+    reviewed: true
+    files:
+      LICENSE.upstream: b88ef8718459d5b5aabb1943cb8f4fd57963422f2d98a801dac814fea53932c8
+      references/hardening-patterns.md: 873ee9a5a7471c09e828923975acb5f2acde3ccabbe53f6d68380e3f8c7508a5
+      references/shared/security-checklist.md: 594615c28ae13b90c53bf723aa5d43fd96dc2f0e707b3f56727dc91243a2815a
+      SKILL.md: 61eb8050566ffab5ab0f891c247cacae615f685b83f0d9e02283561761ea692b
+      SOURCE.md: 252a19b93489b707dc7db6024f5e61fbb384141f4338c0da9a8f356c450bc096
+  - name: api-testing
+    group: qa
+    repository: https://github.com/petrkindlmann/qa-skills
+    commit: 5087a3461d49da76b1e794d9b0bfbd23f38dc75b
+    path: skills/api-testing
+    license: MIT
+    reviewed: true
+    files:
+      LICENSE.upstream: 250ac22d2472c55f3e6f483ae5667de2f7771e48000d0b18439cfae89806def7
+      references/lost-reply-retry.md: 1f72dc42479cfbaa919314e828a14171a5b21dbd4c1fb1abc1e658ab293e81d4
+      references/playwright-setup.md: bc903cab5d3daf7659ef71595cb5759d6fe81a330e4839bd9a9b0bdb03edf42c
+      references/schema-validation.md: 32946f42aa5af556f50ae6fcfdcc8919652d249263724c92e04fcbc872f44e03
+      references/test-patterns.md: f6ac6dbd7bd94eb56cfdf13d2f9f28dd14955f6be2424a0f7efb0827cb6edf34
+      SKILL.md: 4a2c77b3fae4c5390428358a31fc72e9b986547f381b5dda6eae594524343e94
+      SOURCE.md: 4df3de169695b5f0dda5774d0863d6983ed7571886faca9abf5f52b83bbc122a
+  - name: contract-testing
+    group: qa
+    repository: https://github.com/petrkindlmann/qa-skills
+    commit: 5087a3461d49da76b1e794d9b0bfbd23f38dc75b
+    path: skills/contract-testing
+    license: MIT
+    reviewed: true
+    files:
+      LICENSE.upstream: 250ac22d2472c55f3e6f483ae5667de2f7771e48000d0b18439cfae89806def7
+      references/ci-pipelines.md: b11c9092e4e0ba590ede0b3c0a6d699539dc3308e9fb17cd311686add44e589c
+      references/pact-js-setup.md: 50a35dd40c5c0744aba00c7922872f4bf1b9e9764648dce16693e37126097b85
+      references/schema-first.md: 40cc888d8d63c2c017547beeb06ad953913fe2dc977ff58d7b08a9eb142abeba
+      SKILL.md: 2f7ca3c6a25bf8c2160785cfc5935a337ef6c28bd235ad9b506c5a20e830d513
+      SOURCE.md: 66aeacfbf1834dd6edb8827cad7b29979215f42af8f70fa7ad5808dc935fa652
+  - name: database-testing
+    group: qa
+    repository: https://github.com/petrkindlmann/qa-skills
+    commit: 5087a3461d49da76b1e794d9b0bfbd23f38dc75b
+    path: skills/database-testing
+    license: MIT
+    reviewed: true
+    files:
+      LICENSE.upstream: 250ac22d2472c55f3e6f483ae5667de2f7771e48000d0b18439cfae89806def7
+      references/integrity-and-seed.md: 2ed40363fc88e1c4950af2a9d2f066b98e365fac1aced75829a4ed3f345b04ac
+      references/migration-tests.md: 64abe75f5a5b855fc8169713dc0b1e46e9febfdaf41fc38bc81dd7f378633f4e
+      references/performance-and-docker.md: c81cd34729f2e58078b3d83685d398d9bb6d78f8700df8fc6d2c07c7a87d1864
+      SKILL.md: 54f56f877959dde43d4ad442a99da281f9c7c38da5a33dc1eb71815638023b31
+      SOURCE.md: 5f45e09e8d814c231b0db6956b6d38906e88d8776ad990c828a249900e44f8b1
+  - name: performance-testing
+    group: qa
+    repository: https://github.com/petrkindlmann/qa-skills
+    commit: 5087a3461d49da76b1e794d9b0bfbd23f38dc75b
+    path: skills/performance-testing
+    license: MIT
+    reviewed: true
+    files:
+      LICENSE.upstream: 250ac22d2472c55f3e6f483ae5667de2f7771e48000d0b18439cfae89806def7
+      references/recipes.md: 29d0df82f5ec4dad5aea4bf43ecd042f90a8a8ca928be5d2f5e6b58e50df5cc9
+      SKILL.md: 307e3e449930d7180b2f754e416a701401de6e033c704004a427188d7b32c7f5
+      SOURCE.md: 90947592291422a1907207a48da3dac01744f30e633ef53894909659fc1d961c
+  - name: security-testing
+    group: qa
+    repository: https://github.com/petrkindlmann/qa-skills
+    commit: 5087a3461d49da76b1e794d9b0bfbd23f38dc75b
+    path: skills/security-testing
+    license: MIT
+    reviewed: true
+    files:
+      LICENSE.upstream: 250ac22d2472c55f3e6f483ae5667de2f7771e48000d0b18439cfae89806def7
+      references/account-switch.md: 2ae4dbd55229435e1e4605e5fe6613d312d1c1fd15513995693911aa833e16ce
+      references/auth-tests.md: 8046c87574bdffb494d7d8edad6f718e62d3f66fd7b571a81de4f90fb7f52f94
+      references/owasp-tests.md: e949414fa6b706814b3be27c48df069a38f7936c3dc6c59eb95e2df8702d0b86
+      references/scanning-and-ci.md: cdf9b6e8b8d1dd15d23d266c9eda28a01fcbe71da4e3b863595dd1901d191ecd
+      SKILL.md: 1a466e120ade4ee7aa2d5633828cf2045d3f9618c33162b05aa2940214e203d3
+      SOURCE.md: 8c1f317162142f1a6e7b45d0eced91be7c4f4d1521a3a1e061ba63b860e06f8f
+  - name: owasp-api
+    group: appsec
+    repository: https://github.com/markusweldon/claude-owasp-security-skills
+    commit: 4af4f28bd095224a3802ae49efa6ae8d179d593f
+    path: .claude/skills/owasp-api
+    license: MIT
+    reviewed: true
+    files:
+      LICENSE.upstream: 5ca2920d4f56954100c8f365461aba7b6c6154da49734f7b2703d9275ad49d11
+      SKILL.md: e5a6f78bc31ac5be3aa52604406c06dd52b69aabd8d337ded32df8fb76837572
+      SOURCE.md: 23ef81b6d5d4c421b70a9ffc1d2ca9bfa96bc9300b365524ef51b7fa5ed6f1c6
+  - name: owasp-web
+    group: appsec
+    repository: https://github.com/markusweldon/claude-owasp-security-skills
+    commit: 4af4f28bd095224a3802ae49efa6ae8d179d593f
+    path: .claude/skills/owasp-web
+    license: MIT
+    reviewed: true
+    files:
+      LICENSE.upstream: 5ca2920d4f56954100c8f365461aba7b6c6154da49734f7b2703d9275ad49d11
+      SKILL.md: d8f7577230aa58ae9522551f97672e5f7767ef3a2ef1ff395cd154501f2bedea
+      SOURCE.md: bc7c8041c96f44d085036048ba018ee410502d4f90099fd733b763e140eaba47
+  - name: testing-apis
+    group: appsec
+    repository: https://github.com/trilwu/secskills
+    commit: ca53957bcd8e3b83b5d4d190bb3ad008a4f15c84
+    path: secskills-offense/skills/testing-apis
+    license: MIT
+    reviewed: true
+    files:
+      LICENSE.upstream: 0af7f065f1151170ba758e6831b116d4e6eeb141465aa58b792bef983e8f2023
+      references/graphql-and-injection-attacks.md: 0faf95eea80404f98765207bf3c12e0f43e165bfb5f1d4c3264355513a797172
+      SKILL.md: 25a9d9e347387d05d804a8c0e1103026b4e5027337caa15ca2baea2fafed1e7e
+      SOURCE.md: 1eeedd32db12cd8802affe95d876c630a493caaade2bf53aa77a39ce48d5390f
+  - name: auditing-code-for-vulnerabilities
+    group: appsec
+    repository: https://github.com/trilwu/secskills
+    commit: ca53957bcd8e3b83b5d4d190bb3ad008a4f15c84
+    path: secskills-core/skills/auditing-code-for-vulnerabilities
+    license: MIT
+    reviewed: true
+    files:
+      LICENSE.upstream: 0af7f065f1151170ba758e6831b116d4e6eeb141465aa58b792bef983e8f2023
+      references/bug-class-checklist.md: 06ef46d784b591fc666aaf8400e704704756a436283a2a38bf03464b28bb7f02
+      SKILL.md: 9e3b88926a27f821a4075faa862065b5389cd3ba4c7bad48009a4737132569af
+      SOURCE.md: b8f9676bc474110948d09c4b696ac945e27e45b5613c3b9c0783fdb9af44c0c5
+  - name: reviewing-code-changes
+    group: appsec
+    repository: https://github.com/trilwu/secskills
+    commit: ca53957bcd8e3b83b5d4d190bb3ad008a4f15c84
+    path: secskills-core/skills/reviewing-code-changes
+    license: MIT
+    reviewed: true
+    files:
+      LICENSE.upstream: 0af7f065f1151170ba758e6831b116d4e6eeb141465aa58b792bef983e8f2023
+      SKILL.md: 90a102594375cb4723f51633212b6ab9abfa2dcd804a43d226af93393d513a44
+      SOURCE.md: 24df742cdb71914783504313bf09eb489b718d7a27e26aabbfbf035ba48540a4
+  - name: auditing-supply-chain
+    group: supply-chain
+    repository: https://github.com/trilwu/secskills
+    commit: ca53957bcd8e3b83b5d4d190bb3ad008a4f15c84
+    path: secskills-core/skills/auditing-supply-chain
+    license: MIT
+    reviewed: true
+    files:
+      LICENSE.upstream: 0af7f065f1151170ba758e6831b116d4e6eeb141465aa58b792bef983e8f2023
+      SKILL.md: bb09ff7efe115a46a9fbeb599663948dfd6363e96093cc68a5a989b57b9c2294
+      SOURCE.md: 4a7cdedd5e8f8592f14bad1e89eccdd41d5cc7fc2a9e78258cc29d2d1fdbc659
+  - name: semgrep
+    group: sast
+    repository: https://github.com/trailofbits/skills
+    commit: 149d7b21f4067765b82e67029730b42d228ef4b4
+    path: plugins/static-analysis/skills/semgrep
+    license: CC
+    reviewed: true
+    files:
+      agents/openai.yaml: d9db7a86115f8e80f2b7d0fb9a6dc4112b3d0ea77134bcf2d5387a7a95d79edb
+      assets/trail-of-bits-mark.svg: 471d8587dce637c2603fa29b91aa73a6b5414bfd109cf38d1262c712213703cb
+      LICENSE.upstream: fcc8a87920214067b4f9f81aceec79d4593e70184c25fe81f0e880ab30347856
+      references/rulesets.md: d51d0aa372cb781fcb9943088c828a94f53a608cd55775b4b75dab322d3a8228
+      references/scan-modes.md: 30e395176fab8eb6f818bae914b5cf0c6e493c2f9dd57aaaf20141320ba272c5
+      scripts/merge_sarif.py: cbce6125f446dd07e6056dc2d2371bfd71cd8663a84fbe50fdd4aaebb1d735a3
+      scripts/run-scans.sh: c5031c7ff571f16d47ef3641f8a5a147d3db6617b4a0827c825364ae12279e11
+      scripts/test_merge_sarif.py: 854c37e5222824532193cf22c0a1d3a9e70579713845d787f68dd861078348a6
+      SKILL.md: 578a7374820a448d033017769ba1ae1c7525ccd25c1557d3df86f333335d4e04
+      SOURCE.md: ed70c79d2f47bb1f6ca4b7b51dc3957c520f42eafe6102af0202af628519c9a7
+      workflows/scan-workflow.md: 4f4ddf9483ddad53e75690e9be581ef048a742f7c607a6ab5857b78790264b6d
+  - name: codeql
+    group: sast
+    repository: https://github.com/trailofbits/skills
+    commit: 149d7b21f4067765b82e67029730b42d228ef4b4
+    path: plugins/static-analysis/skills/codeql
+    license: CC
+    reviewed: true
+    files:
+      agents/openai.yaml: 1a1986417436051b8038a9606febbc348f1a7c3396c1365d127fc555d0798aae
+      assets/trail-of-bits-mark.svg: 471d8587dce637c2603fa29b91aa73a6b5414bfd109cf38d1262c712213703cb
+      LICENSE.upstream: fcc8a87920214067b4f9f81aceec79d4593e70184c25fe81f0e880ab30347856
+      references/build-fixes.md: be6cbaebeb6f0b8f37c1eb3f4447ddea08125df04f5efe47829c2b5f8e4bf495
+      references/diagnostic-query-templates.md: 76c4357cd9cf153903c525a98be362664b9efc1b4f7acf3c375288562da6e9ac
+      references/extension-yaml-format.md: b50fddcd3d33a5c51fc52601f15f4b951bc596c355ce2dda2bcf10408a1bc7ee
+      references/important-only-suite.md: b2071b3da31a578aeffcedb4e04acc2cef5e403f1a14369047e363499d350013
+      references/language-details.md: 445c7d85b4d97a0ffa007a76e14b662861d284e0f5d907857ce20b87140aca5d
+      references/macos-arm64e-workaround.md: 45231dbe457e63166e2fb6fa2f3d46a369da976efdb2782ca7bbf3e1da2ed793
+      references/performance-tuning.md: a150a4783407ac9384a77bd96424819ac4060947054e17ed588f96d9286a3861
+      references/quality-assessment.md: 86dcc2f4e6a4186f6fa9d91d3abc406f692d24756dadaf18dbf26c4cc0d1d7c9
+      references/ruleset-catalog.md: 774ab784a75a37f2ef0f0802d0e2073451a4e1a1cf9fb251b86e3fcb1fcf89c1
+      references/run-all-suite.md: 19358489d47bf353b611856dd5c08c99d98d8e66ad0ce2cf60d2091f8a690082
+      references/sarif-processing.md: 93c9a544cc626e1f1faaf1525f32b9afd2b40114dbd62e5c258637ad92b70582
+      references/threat-models.md: 8fcef5cbb3f30379b94b1aedafdaaf7e41f0f2c67caa3de7e95735472b8d8ef9
+      scripts/build_log.sh: 5c4675a22d2bc39529a633855a7d9f1b8e54be6dd09fc7b23bce6a5ecaa05356
+      scripts/check_db_quality.py: 09e1ef5e95032e53c566186b6d471647bc56591870ddaf97757aed2abbd9c94d
+      scripts/find_databases.sh: db8a0acc9435329c8aad8d3920aa5b033446f8733e326e37fce24f5972680961
+      scripts/generate_suite.sh: 8cc2813c500115e63089eccc55cb8d1028d4677eaf94443e36eacb6ad3d0b30f
+      scripts/pyproject.toml: 9fcba33015698b67f56ce7f8ac987beb3dfcf446162d5c6c38e00e40184798b0
+      scripts/test_build_log.py: b09368893ec0a03e9c0de4284cb80f900661fbe97c1bd1420f9824377b054f5c
+      scripts/test_build_mode_claims.py: bee7a4df2ac928f43089683895f412e11e483299e7907efe2e89c4f965e7fa63
+      scripts/test_check_db_quality.py: e42343085e3220948b78422b3c67c4b2c2fac70e53cbd0f483dd5dc0fc3d627a
+      scripts/test_find_databases.py: 14c862ab243192dab9a99719bbe8e16e9fb5723c92f1b6ce7f21f3764ba708bb
+      scripts/test_generation_scripts.py: 1fab1326715081d93720f17f61be899d7aecefb62e0a5135378eced97583fb2e
+      scripts/test_script_flags.py: 02f08cb6d646be262fc93ca070205ecd70c6b76313a14600a9d2714497db434e
+      scripts/test_section_pointers.py: 6b8861eb2fbe6082ea0673d16608a89adcc6bbfaea9c001ea3680a8184e3ceaa
+      scripts/test_shell_blocks.py: c9c93810fbefbf4de21880c45795cdd7569b5601fdef67930a4108fb06fb0ea3
+      scripts/test_suite_templates.py: c8c5b7cb9e81db95fd03d7fa7010eff5e859bd4dfd76cdfc8b5f1d74061c0b74
+      scripts/test_verify_query_suite.py: f7a58e1f3d45176f8e87d5fddacf1ebda0ae7850828b056cbdb7c4384fd3f79b
+      scripts/verify_query_suite.py: f29052767782a84b386be182dc8625a76d38e4b7b91eead65336abebcef61998
+      SKILL.md: 611ea72990bc27c93bdf30a51117bbe50054749e67689f2a54cb25ae493ff4d5
+      SOURCE.md: df140cb306b2617dec31aab380fb3ad183998a4c57464c1b4b3dfbbbed3efe10
+      workflows/build-database.md: cd64da2daa97a7262517e44cec17bacb1d2e924aa86c35c1b2781851a004933f
+      workflows/create-data-extensions.md: cbcca5b1e7396a5a6d05a8ab18ab86881a3db879a2c8a3ba975804d472c10f27
+      workflows/run-analysis.md: a9e045944b6ebec690a3c38181dfc15926efef7acdb51736dbb3d1d19789278f
+  - name: sarif-parsing
+    group: sast
+    repository: https://github.com/trailofbits/skills
+    commit: 149d7b21f4067765b82e67029730b42d228ef4b4
+    path: plugins/static-analysis/skills/sarif-parsing
+    license: CC
+    reviewed: true
+    files:
+      agents/openai.yaml: c66d1c333203c07515409baa745207393ed9a46fc8eb5b75d0724d4639ae1b36
+      assets/trail-of-bits-mark.svg: 471d8587dce637c2603fa29b91aa73a6b5414bfd109cf38d1262c712213703cb
+      LICENSE.upstream: fcc8a87920214067b4f9f81aceec79d4593e70184c25fe81f0e880ab30347856
+      resources/fixtures/codeql-no-level.sarif: 69530a06a85e4f2e195a4e28e517b79a6c7de66bfd21c2bebb82f104371ae999
+      resources/fixtures/levels-on-results.sarif: 075e74e7d76021780edfb144f55aaeef8c3915a59617ec5990a3c55292ae9bc3
+      resources/jq-queries.md: 505c80370e18542e10d5e1b12ad77c0081d397295e47a7a276d023e115a66b0d
+      resources/sarif_helpers.py: 1d83e04ccef8b02b20b7adfe3f5ef707d37f931330510b2141995c7884d303a8
+      resources/test_sarif_helpers.py: c17fcf2c67b64f6e8ff41b84f9c5d6eddc532a3c0292aa0b1da2bfecfde329cc
+      SKILL.md: 58dbe99453da3ca441d71b981558c2be1b4582d6670f3562e739f33285afc30f
+      SOURCE.md: b5b7128ab4dca811008de82eb7b41fd6ade17f6a24c28526a77b638e6635e1f4
+  - name: supply-chain-risk-auditor
+    group: supply-chain
+    repository: https://github.com/trailofbits/skills
+    commit: 149d7b21f4067765b82e67029730b42d228ef4b4
+    path: plugins/supply-chain-risk-auditor/skills/supply-chain-risk-auditor
+    license: CC
+    reviewed: true
+    files:
+      agents/openai.yaml: 92c9c1197de587dbba31680af98563b6af6cbf3ba577e4f1a00c6e40e5dc100e
+      assets/trail-of-bits-mark.svg: 471d8587dce637c2603fa29b91aa73a6b5414bfd109cf38d1262c712213703cb
+      LICENSE.upstream: fcc8a87920214067b4f9f81aceec79d4593e70184c25fe81f0e880ab30347856
+      scripts/collect.py: bc4a1adb89ddacc9c0f774eeee5161a31f0bae584c5db662723830ed41a44e7e
+      scripts/model.py: edc7744a68c9e98531fbddcdfc1a9c9736a3dafce4cfcffaeb982326aadfe32e
+      scripts/pyproject.toml: ad18d34d05315e1f76a220c1faa5997f2043cdde0b5236028debc0d404a93003
+      scripts/render.py: 7da6ff020644af2e43e7b3d40fca959c0172bdf39e08f02fdd3907ca59ece07d
+      scripts/sources.py: 6a0175ad1846c1f52ba2ccc81c0b1e09f3b2d11e9f4ded94e507aa14b92e04cc
+      scripts/test_collect.py: 2f6eddb684644c0cd811de14bdfc888c396d37865acddbb81df581cf1d7482b0
+      scripts/test_model.py: fb963b294584e7f438f0dd516aa6f70e84ee7c1b922fa221fd651e4aa3b853bf
+      scripts/test_render.py: f1b55e75d1c0a7b9f1f2eca0d24bd09b9222292d436eab7968f5c269b2836ad3
+      scripts/test_sources.py: 80d3059cde3dd2798a95124e60d42fec934cdf47d32f8355a17bd3e72d7ee259
+      scripts/uv.lock: a17420429deb3ce64c33b57b0073869d8659cbf38617f15261654e41686830da
+      SKILL.md: 2616110471497c8e366930dca14864754d1b2972b72231a875eb57722426f578
+      SOURCE.md: 40df4c48407e8ecc8a0d8334358a04f32b3f83710d0b903bba58d597b528aebe

@@ -1,0 +1,7 @@
+# Third-party skills are verified byte-for-byte against manifests/skills-lock.yaml (sha256):
+# never let git rewrite their line endings.
+.claude/skills/** -text
+manifests/skills-lock.yaml -text
+# everything else: normalize to LF in the repo
+* text=auto eol=lf
+*.ps1 text eol=crlf
