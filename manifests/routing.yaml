@@ -1,6 +1,7 @@
 # ARES — matriz de roteamento: tarefa identificada -> agente -> skills.
 # O orquestrador (/ares) e o planner usam esta tabela. Cada agente recebe SÓ as skills listadas aqui
 # (pré-carregadas pelo campo `skills:` do agente; as extras abaixo são chamadas sob demanda).
+# security-audit (Cloudflare) é OBRIGATÓRIA em toda rota de análise de segurança.
 routes:
   - task: Criar ou alterar contrato de API REST/GraphQL
     agent: api-architect
@@ -26,16 +27,16 @@ routes:
     skills: []  # Haiku/low: só executa os scripts (que já aplicam a metodologia semgrep/codeql); triagem fica com vulnerability-researcher
   - task: Investigar SQL injection, command injection, taint flows, variantes
     agent: vulnerability-researcher
-    skills: [auditing-code-for-vulnerabilities, sarif-parsing, reviewing-code-changes]
+    skills: [security-audit, auditing-code-for-vulnerabilities, sarif-parsing, reviewing-code-changes]
   - task: Investigar XSS, CSRF, configuração, headers, segredos
     agent: security-auditor
-    skills: [owasp-web, security-testing, security-and-hardening]
+    skills: [security-audit, owasp-web, security-testing, security-and-hardening]
   - task: Procurar BOLA/IDOR, BFLA, mass assignment, bypass de auth/rate limit (ativo)
     agent: api-pentester
-    skills: [testing-apis, owasp-api, security-testing]
+    skills: [security-audit, testing-apis, owasp-api, security-testing]
   - task: Verificar dependências e cadeia de suprimentos
     agent: vulnerability-researcher
-    skills: [auditing-supply-chain, supply-chain-risk-auditor]
+    skills: [security-audit, auditing-supply-chain, supply-chain-risk-auditor]
   - task: Corrigir vulnerabilidade / bug encontrado
     agent: remediation-engineer
     skills: [test-driven-development, security-and-hardening, owasp-api, debugging-and-error-recovery]
@@ -44,7 +45,7 @@ routes:
     skills: [debugging-and-error-recovery, python-testing-patterns]
   - task: Revisão final independente
     agent: final-reviewer
-    skills: [code-review-and-quality, reviewing-code-changes, owasp-api, security-testing]
+    skills: [security-audit, code-review-and-quality, reviewing-code-changes, owasp-api, security-testing]
 
 # Ordem típica (develop): database-engineer -> backend-engineer (repos/serviços) -> api-architect (contrato)
 # -> backend-engineer (endpoints) -> test-engineer -> api-test-engineer -> [security_review] -> ...

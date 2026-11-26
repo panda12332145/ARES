@@ -2,7 +2,8 @@
 """Valida um REVIEW-NNN.json contra schemas/review.schema.json + regras do ARES.
 
 Uso: python .claude/scripts/validate-findings.py audit/findings/REVIEW-001.json [--previous audit/findings/REVIEW-000.json]
-Regras extras: IDs únicos; resumo bate com a contagem real; achados 'fixed' do review anterior que somem
+Regras extras: etapa security_audit (metodologia Cloudflare security-audit) obrigatória e executada;
+achados ARES-SEC confirmados e ativos exigem trust_boundary; IDs únicos; resumo bate com a contagem real; achados 'fixed' do review anterior que somem
 precisam continuar listados (com status), para manter a rastreabilidade entre ciclos.
 Exit 0 = válido, 1 = inválido.
 """
@@ -41,7 +42,17 @@ def main() -> int:
     except ImportError:
         errors.append("aviso: jsonschema indisponível; só regras básicas foram checadas")
 
+    sa = [c for c in review.get("checks", []) if c.get("name") == "security_audit"]
+    if not sa:
+        errors.append("etapa obrigatória ausente: checks[].name='security_audit' (skill security-audit da Cloudflare)")
+    elif sa[0].get("status") != "executed" or not sa[0].get("evidence"):
+        errors.append("etapa security_audit precisa de status 'executed' e evidence (análise de segurança sem a metodologia obrigatória)")
+
     findings = review.get("findings", [])
+    for f in findings:
+        if (str(f.get("id", "")).startswith("ARES-SEC-") and f.get("confidence") == "confirmed"
+                and f.get("status") in ("open", "persists", "reappeared") and not f.get("trust_boundary")):
+            errors.append(f"{f.get('id')}: achado confirmado sem trust_boundary (exigência da metodologia security-audit)")
     ids = [f.get("id") for f in findings]
     dup = [i for i, n in Counter(ids).items() if n > 1]
     if dup:

@@ -24,12 +24,12 @@
     },
     "checks": {
       "type": "array",
-      "description": "As 7 etapas do ares-review e o que de fato rodou",
+      "description": "As 8 etapas do ares-review e o que de fato rodou (security_audit é obrigatória)",
       "items": {
         "type": "object",
         "required": ["name", "status"],
         "properties": {
-          "name": {"enum": ["code_review", "sast", "dependencies", "owasp_audit", "api_pentest", "tests", "independent_review"]},
+          "name": {"enum": ["code_review", "sast", "dependencies", "owasp_audit", "api_pentest", "tests", "security_audit", "independent_review"]},
           "status": {"enum": ["executed", "not_run", "failed", "not_applicable"]},
           "evidence": {"type": ["string", "null"]},
           "notes": {"type": "string"}
@@ -55,6 +55,8 @@
         "affected_function": {"type": "string"},
         "line": {"type": ["integer", "null"]},
         "prerequisites": {"type": "string"},
+        "trust_boundary": {"type": "string", "minLength": 10, "description": "Metodologia security-audit (Cloudflare): principal de menor confiança -> entrada/ação -> controle esperado -> fronteira cruzada -> principal/recurso afetado -> resultado observado"},
+        "verified_by": {"type": "string", "description": "Agente/etapa que validou adversarialmente (nunca quem encontrou)"},
         "evidence": {"type": "string", "minLength": 5, "description": "Teste, requisição, saída de scanner ou trecho que comprova. Caminho em audit/evidence quando houver."},
         "impact": {"type": "string"},
         "recommendation": {"type": "string"},

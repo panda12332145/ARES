@@ -5,7 +5,8 @@ Frases reconhecidas (digitadas pelo usuário no chat):
   aceito risco ARES-SEC-001 <motivo>    -> aceita formalmente um achado
   desbloquear ares [+N]                 -> libera N ciclos extras de remediação (padrão 2)
   abortar ares | pausar ares | retomar ares
-Também injeta o status atual do ARES no contexto quando há execução ativa.
+Também injeta o status atual do ARES no contexto quando há execução ativa e, em pedidos de análise de
+segurança, lembra que a skill security-audit (Cloudflare) é obrigatória.
 """
 from __future__ import annotations
 
@@ -19,6 +20,15 @@ UNBLOCK = re.compile(r"\bdesbloquear\s+ares\b(?:\s*\+?\s*(\d+))?", re.IGNORECASE
 ABORT = re.compile(r"\babortar\s+ares\b", re.IGNORECASE)
 PAUSE = re.compile(r"\bpausar\s+ares\b", re.IGNORECASE)
 RESUME = re.compile(r"\bretomar\s+ares\b", re.IGNORECASE)
+SECURITY = re.compile(
+    r"(seguran[çc]a|security|vulnerab|pentest|pen[\s-]?test|auditori|\baudit|ares-review|owasp|cwe-|exploit|"
+    r"inje[çc][ãa]o|injection|\bxss\b|\bcsrf\b|\bssrf\b|\bidor\b|\bbola\b|\bsast\b|\bdast\b|semgrep|codeql|"
+    r"\bzap\b|amea[çc]a|threat|cve-)",
+    re.IGNORECASE)
+SECURITY_NOTE = ("Pedido de análise de segurança: carregue e siga a skill OBRIGATÓRIA `security-audit` (Cloudflare): "
+                 "fronteira de confiança + resultado observado por candidato, validação adversarial, needs-validation "
+                 "sem severidade, âncoras de severidade, menor correção na fonte. Modo guidance por padrão; modo "
+                 "full audit só se o usuário pedir auditoria completa.")
 
 
 def main() -> None:
@@ -47,6 +57,9 @@ def main() -> None:
             notes.append("Execução ARES retomada pelo usuário.")
     except core.AresError as e:
         notes.append(f"Comando do usuário não aplicado: {e}")
+
+    if SECURITY.search(prompt):
+        notes.append(SECURITY_NOTE)
 
     st = core.load_state()
     if st and st["stage"] not in core.TERMINAL:

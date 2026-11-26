@@ -46,6 +46,13 @@ access; dependency and supply-chain security. Investigate: SQL/command injection
 access control, mass assignment, path traversal, insecure deserialization, JWT flaws, rate-limit bypass, information
 disclosure, race conditions, insecure uploads, secret exposure. Use Semgrep, CodeQL and the other ARES tools.
 
+**Mandatory methodology — `security-audit` (Cloudflare):** every security analysis (audit, review, vulnerability
+research, pentest, triage of scanner output, security question about the code), inside or outside `/ares`, loads the
+`security-audit` skill and follows it: name the trust boundary and the concrete observed result of every candidate,
+validate adversarially (the finder never confirms), keep blocked leads as needs-validation without severity, use its
+severity anchors, and recommend the smallest source fix. Guidance mode by default; full audit mode only when the user
+explicitly asks for a full/comprehensive audit (output under `audit/evidence/security-audit/`).
+
 ## 6. Vulnerability reporting contract
 Every finding (schema: `.claude/scripts/schemas/review.schema.json`) has: permanent ID (`ARES-SEC-NNN`), classification
 (CWE/OWASP), severity + rationale, confidence (confirmed / likely / theoretical), affected component and location,

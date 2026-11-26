@@ -87,8 +87,8 @@ def test_vendored_skills_match_lock():
     assert r.returncode == 0, r.stdout
 
 
-def test_lock_lists_24_pinned_skills():
+def test_lock_lists_25_pinned_skills():
     lock = yaml.safe_load((REPO / "manifests" / "skills-lock.yaml").read_text(encoding="utf-8"))
-    assert len(lock["skills"]) == 24
+    assert len(lock["skills"]) == 25
     for s in lock["skills"]:
         assert re.fullmatch(r"[0-9a-f]{40}", s["commit"]) and s["reviewed"] is True

@@ -39,6 +39,7 @@
       "Bash(python .claude/scripts/run-api-tests.py *)",
       "Bash(python .claude/scripts/validate-findings.py *)",
       "Bash(python .claude/scripts/generate-report.py*)",
+      "Bash(node .claude/scripts/security-audit-validate.cjs *)",
       "Read(./audit/**)",
       "Read(./workspace/**)",
       "Write(./audit/plans/**)",

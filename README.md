@@ -40,7 +40,7 @@ No terminal você também pode usar `python .claude/scripts/ares.py approve PLAN
 
 ## O que está instalado
 
-### 24 skills de terceiros (fixadas por commit, sem alterações)
+### 25 skills de terceiros (fixadas por commit, sem alterações)
 | Grupo | Skills | Origem (licença) |
 |---|---|---|
 | Backend | fastapi-templates, async-python-patterns, python-testing-patterns, architecture-patterns | wshobson/agents `34e50fe` (MIT) |
@@ -49,13 +49,25 @@ No terminal você também pode usar `python .claude/scripts/ares.py approve PLAN
 | AppSec | owasp-api, owasp-web | markusweldon/claude-owasp-security-skills `4af4f28` (MIT) |
 | AppSec / auditoria | testing-apis, auditing-code-for-vulnerabilities, reviewing-code-changes, auditing-supply-chain | trilwu/secskills `ca53957` (MIT) |
 | SAST / supply chain | semgrep, codeql, sarif-parsing, supply-chain-risk-auditor | trailofbits/skills `149d7b2` (CC BY-SA 4.0) |
+| **Metodologia de auditoria (obrigatória)** | security-audit | cloudflare/security-audit-skill `c1c8a8c` (MIT) |
+
+**`security-audit` é obrigatória em toda análise de segurança** (dentro ou fora do `/ares`): está pré-carregada em
+security-auditor, vulnerability-researcher, api-pentester e final-reviewer; o hook `user-prompt-submit.py` lembra o
+Claude dela em todo pedido de segurança; o `ares-review` tem a etapa obrigatória `security_audit`; e o
+`validate-findings.py` recusa review sem essa etapa executada ou com achado `ARES-SEC` confirmado sem `trust_boundary`.
+Modo padrão: guidance (aplica os princípios). Peça "auditoria completa" para rodar as 6 fases da Cloudflare
+(saída em `audit/evidence/security-audit/`, validada via Node com `.claude/scripts/security-audit-validate.cjs`).
+No Windows, os validadores originais da Cloudflare se recusam a rodar (exigem `O_NOFOLLOW`, que o Windows não tem);
+esse adaptador reaproveita a lógica de validação deles sem alterá-la e troca só a leitura do arquivo por uma
+verificação equivalente (sem symlink, arquivo regular, limite de 5 MiB, UTF-8 estrito). A regra deles de só executar
+código do alvo em sandbox do sistema operacional continua valendo: sem ela, a pista fica `unverified`.
 
 Cada pasta tem `SOURCE.md` (repo, commit, caminho) e `LICENSE.upstream`. Os hashes SHA-256 de todos os arquivos estão em
 `manifests/skills-lock.yaml`; o hook `skill-integrity.py` confere a cada sessão e avisa se algo mudou.
 Conferência manual: `python .claude/hooks/skill-integrity.py --check`.
 
 ### 3 skills próprias
-`/ares` (orquestrador, só por comando seu) · `ares-plan` (modelo de plano) · `ares-review` (revisão em 7 etapas).
+`/ares` (orquestrador, só por comando seu) · `ares-plan` (modelo de plano) · `ares-review` (revisão em 8 etapas, incluindo `security_audit`).
 Os nomes evitam `/plan` e `/review`, que colidem com comandos nativos.
 
 ### 12 agentes (`.claude/agents/`)
@@ -118,7 +130,7 @@ Manutenção do próprio ARES (editar skills, hooks, settings): inicie o Claude 
 ```
 ARES/
 ├─ CLAUDE.md  README.md  requirements.txt  install-tools.ps1  pytest.ini
-├─ .claude/  settings.json  agents/ (12)  skills/ (27)  hooks/  scripts/ (+ schemas/review.schema.json)
+├─ .claude/  settings.json  agents/ (12)  skills/ (28)  hooks/  scripts/ (+ schemas/review.schema.json)
 ├─ manifests/  skills-lock.yaml  agents-registry.yaml  routing.yaml  targets.yaml  tools-registry.yaml
 ├─ tests/  (suíte do controlador, hooks e configuração)
 ├─ workspace/projetos/   ← seus projetos (cada um com seu próprio git)

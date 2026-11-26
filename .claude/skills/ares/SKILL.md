@@ -43,7 +43,7 @@ blocked until the user approves the plan; Stop is blocked while mandatory stages
   (failed → back to implementation/remediation; fix with the right agent and re-run).
 
 ## 4. Security review  (stage: security_review)
-- Run the `ares-review` skill (7 checks). It produces `audit/findings/REVIEW-NNN.json` and validates it.
+- Run the `ares-review` skill (8 checks, including the mandatory `security_audit` methodology). It produces `audit/findings/REVIEW-NNN.json` and validates it.
 - `python .claude/scripts/ares.py record-review audit/findings/REVIEW-NNN.json`
   → no critical/high open: goes to final_review · otherwise: remediation (cycle +1) · cycle limit hit: blocked.
 

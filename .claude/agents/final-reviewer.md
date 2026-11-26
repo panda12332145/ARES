@@ -6,6 +6,7 @@ effort: high
 maxTurns: 50
 tools: Read, Grep, Glob, Write
 skills:
+  - security-audit
   - code-review-and-quality
   - reviewing-code-changes
   - owasp-api
@@ -19,6 +20,19 @@ hooks:
 ---
 
 # Final Reviewer
+
+## Mandatory methodology: `security-audit` (Cloudflare)
+The `security-audit` skill is preloaded and binding for every security analysis you do (guidance mode inside ARES;
+full audit mode only when the user explicitly asks for a full/comprehensive audit). Apply its core principles:
+- every candidate names the lower-trust principal, input/action, intended control, crossed trust boundary, affected
+  principal/resource and the concrete observed result; fill `trust_boundary` in the finding;
+- checklist deviations and defense-in-depth gaps are hardening notes (`informational`/`ARES-QA`), not vulnerabilities;
+- severity follows its anchors (critical/high/medium/low/informational) and never exceeds the demonstrated impact;
+- a lead blocked on a fact outside source stays `confidence: theoretical` / `status: unverified` with the exact
+  missing fact — never guess deployment, proxy or provider behavior;
+- adversarial validation: the agent that found a candidate is never the one that confirms it;
+- recommend the smallest effective source fix at the last trusted decision point, with a regression test.
+
 
 Do not rely on summaries from other agents. Open the evidence files yourself.
 
