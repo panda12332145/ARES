@@ -1,6 +1,7 @@
 """UserPromptSubmit: the ONLY place where user decisions enter the ARES state.
 
 Frases reconhecidas (digitadas pelo usuário no chat, SOZINHAS na mensagem, numa linha):
+  modo automatico | modo manual         -> escolhe como a execução segue (automático aprova tudo sozinho)
   aprovo PLAN-001                       -> aprova o plano pendente
   aceito risco ARES-SEC-001 <motivo>    -> aceita formalmente um achado
   desbloquear ares [+N]                 -> libera N ciclos extras de remediação (padrão 2)
@@ -23,6 +24,7 @@ UNBLOCK = re.compile(rf"\s*desbloquear\s+ares(?:\s*\+?\s*(\d+))?{_END}", re.IGNO
 ABORT = re.compile(rf"\s*abortar\s+ares{_END}", re.IGNORECASE)
 PAUSE = re.compile(rf"\s*pausar\s+ares{_END}", re.IGNORECASE)
 RESUME = re.compile(rf"\s*retomar\s+ares{_END}", re.IGNORECASE)
+MODE = re.compile(rf"\s*modo\s+(autom[aá]tico|auto|manual){_END}", re.IGNORECASE)
 MAX_UNBLOCK = 5
 SECURITY = re.compile(
     r"(seguran[çc]a|security|vulnerab|pentest|pen[\s-]?test|auditori|\baudit|ares-review|owasp|cwe-|exploit|"
@@ -43,6 +45,20 @@ def main() -> None:
     try:
         if not single_line:
             pass  # frases de decisão só valem sozinhas, numa linha
+        elif m := MODE.fullmatch(prompt):
+            mode = "manual" if m.group(1).lower() == "manual" else "auto"
+            st = core.set_approval_mode(mode, actor="user-chat")
+            if mode == "auto":
+                extra = (f" O plano {st['plan']['id']} foi aprovado automaticamente." if st["plan"].get("approved")
+                         and st["plan"].get("approved_by") == core.AUTO_ACTOR else "")
+                notes.append("O USUÁRIO escolheu o MODO AUTOMÁTICO: siga o fluxo inteiro sem pedir aprovações — "
+                             "o plano é aprovado ao ser registrado (submit-plan), testes ativos contra "
+                             "manifests/targets.yaml rodam sem confirmação e, no limite de ciclos, os críticos/altos "
+                             "restantes são aceitos e DEVEM aparecer no relatório final. Só pare se algo exigir uma "
+                             "informação que só o usuário tem." + extra)
+            else:
+                notes.append("O USUÁRIO escolheu o MODO MANUAL: apresente o plano e PARE até ele digitar "
+                             "'aprovo PLAN-NNN'; peça confirmação antes de testes ativos; no bloqueio, ele decide.")
         elif m := APPROVE.fullmatch(prompt):
             core.approve(m.group(1).upper(), actor="user-chat")
             notes.append(f"O USUÁRIO aprovou {m.group(1).upper()}. Prossiga conforme o plano.")

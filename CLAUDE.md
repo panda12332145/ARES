@@ -11,8 +11,16 @@ messages in English.
 - Modes (`ares.py init --mode`): `develop` (/ares: build/change) and `audit-code|audit-visual|audit-cybersec|audit-full`
   (the audit commands). Stages: planning → awaiting_approval → implementation → testing → security_review →
   (remediation ↺ max 5 cycles) → final_review → done | blocked. Check `python .claude/scripts/ares.py status` first.
-- Only the **user** approves plans, accepts risks, unblocks, pauses or aborts — each phrase typed **alone, in one line**
-  (`aprovo PLAN-NNN`, `aceito risco ARES-SEC-NNN <motivo>`, `desbloquear ares +N`, `pausar ares`, `retomar ares`, `abortar ares`).
+- **Approval mode — ask first.** Right after `ares.py init`, before planning or touching the project, ask the user how to
+  proceed and STOP: `modo automatico` (ARES approves everything itself: plan auto-approved on `submit-plan`, active tests
+  against `targets.yaml` without confirmation, remaining critical/high auto-accepted at the cycle limit and listed in
+  the report; the hook also stops permission prompts for actions inside ARES) or `modo manual` (the original flow below).
+  `submit-plan` refuses until the user picks one; the user may switch any time by typing the other phrase. Both modes
+  keep every hard block (secrets, protected config, offensive skills outside cyber runs, targets allowlist), and
+  `git push` / writes outside the ARES folder still ask.
+- Only the **user** chooses the mode, approves plans, accepts risks, unblocks, pauses or aborts — each phrase typed
+  **alone, in one line** (`modo automatico`, `modo manual`, `aprovo PLAN-NNN`, `aceito risco ARES-SEC-NNN <motivo>`,
+  `desbloquear ares +N`, `pausar ares`, `retomar ares`, `abortar ares`).
   Never try to do these yourself (the CLI's privileged subcommands require a real console you don't have); never edit
   `audit/state.json`. An approved plan is hash-locked — to change it, write a NEW PLAN-NNN and resubmit.
 - **Skill library (`.claude/skills-library/`, ~500 skills, NOT auto-loaded).** Indexed by `manifests/skills-catalog.json`.
@@ -78,7 +86,7 @@ without evidence.**
 ## 7. Security testing boundaries
 Active testing only against hosts in `manifests/targets.yaml` (default localhost/127.0.0.1), with disposable data.
 Before tests that modify data, interrupt services or consume significant resources: state the impact and get the
-user's approval. Never read secrets (`.env`, keys) or access production systems or unrelated user data.
+user's approval (manual mode); in automatic mode the user pre-authorized them — state the impact in the report. Never read secrets (`.env`, keys) or access production systems or unrelated user data.
 
 ## 8. Development workflow (substantial changes)
 Inspect → understand architecture/dependencies → requirements & risks → plan (`ares-plan`) → implement incrementally →

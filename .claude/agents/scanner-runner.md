@@ -22,7 +22,7 @@ You run tools and report exactly what they produced.
 - `python .claude/scripts/run-deps.py --target <projeto>`
 - `python .claude/scripts/run-tests.py --target <projeto> [--paths ...]`
 - `python .claude/scripts/run-api-tests.py --target <projeto> [--base-url http://127.0.0.1:PORT]`
-- `python .claude/scripts/run-dast.py --url <authorized url>` (baseline only unless the orchestrator says the user approved `--active`)
+- `python .claude/scripts/run-dast.py --url <authorized url>` (baseline only unless the orchestrator says the user approved `--active` or the run is in automatic approval mode)
 - `python .claude/scripts/validate-findings.py <review.json>` · `python .claude/scripts/generate-report.py` · `python .claude/scripts/ares.py status`
 
 The ARES scripts already apply the Semgrep/CodeQL methodology with full parallelism (all CPU cores, ~60% RAM for CodeQL). Interpretation and triage are done by vulnerability-researcher, not by you.

@@ -28,12 +28,24 @@ As auditorias não alteram o código do alvo, geram **dois .md** (`PLAN-<modo>-N
 rodam 3×). Os subagentes são dinâmicos, com modelo pela política do perfil (teto Opus 5.5/high, piso Sonnet 5.5/medium,
 Haiku 5.5 só para rodar scripts).
 
+### Modo automático ou manual (perguntado no início de cada execução)
+Antes de mexer em qualquer projeto, o ARES pergunta como você quer seguir. Responda digitando, sozinho na mensagem:
+
+| Frase | O que muda |
+|---|---|
+| `modo automatico` | o ARES faz tudo sem parar: aprova o plano sozinho, roda os testes ativos contra os alvos de `targets.yaml` sem pedir confirmação, instala pacotes e não mostra pedidos de permissão para ações dentro da pasta do ARES. Se depois de 5 ciclos sobrar crítico/alto, aceita como risco e lista no relatório final |
+| `modo manual` | o fluxo de sempre: para no plano (`aprovo PLAN-NNN`), antes de testes ativos e nos bloqueios |
+
+Pode trocar no meio da execução digitando a outra frase (trocar para automático aprova o plano pendente e resolve um bloqueio).
+Nos dois modos continuam valendo os bloqueios de segurança (segredos, configuração protegida, skills ofensivas só em
+cyber/completa, só alvos de `targets.yaml`), e `git push` e escrita fora da pasta do ARES sempre perguntam.
+
 O fluxo do `/ares`:
 
 | Etapa | Quem | O que acontece |
 |---|---|---|
-| planning | planner + skill `ares-plan` | gera `audit/plans/PLAN-NNN.md` (13 seções, grafo de tarefas, agentes/skills, critérios de aceite) |
-| awaiting_approval | **você** | lê o plano e digita `aprovo PLAN-NNN` (ou pede ajustes) |
+| planning | planner + skill `ares-plan` | **pergunta o modo**; gera `audit/plans/PLAN-NNN.md` (13 seções, grafo de tarefas, agentes/skills, critérios de aceite) |
+| awaiting_approval | **você** (manual) / automático | manual: lê o plano e digita `aprovo PLAN-NNN` (ou pede ajustes); automático: aprovado ao registrar |
 | implementation | database / backend / api-architect / test / api-test | implementam conforme o plano |
 | testing | scanner-runner | `run-tests.py` / `run-api-tests.py` → `audit/evidence/` |
 | security_review | skill `ares-review` (8 verificações) | Semgrep + CodeQL, pip-audit + OSV, auditoria OWASP, pentest de API autorizado, `security_audit` → `audit/findings/REVIEW-NNN.json` |
@@ -44,6 +56,7 @@ O fluxo do `/ares`:
 ### Frases que só você pode usar (digitadas no chat)
 | Frase | Efeito |
 |---|---|
+| `modo automatico` / `modo manual` | escolhe (ou troca) como a execução segue |
 | `aprovo PLAN-001` | aprova o plano pendente e libera a implementação |
 | `aceito risco ARES-SEC-003 <motivo>` | aceita formalmente um achado (fica registrado no relatório) |
 | `desbloquear ares +2` | libera 2 ciclos extras quando o limite de 5 foi atingido |
@@ -51,7 +64,7 @@ O fluxo do `/ares`:
 | `abortar ares` | encerra a execução |
 
 O Claude **não consegue** fazer nada disso sozinho: o hook `PreToolUse` bloqueia os comandos equivalentes e qualquer escrita em `audit/state.json`.
-No terminal você também pode usar `python .claude/scripts/ares.py approve PLAN-001` etc.
+No terminal você também pode usar `python .claude/scripts/ares.py approve PLAN-001`, `ares.py set-mode auto|manual` etc.
 
 ## O que está instalado
 

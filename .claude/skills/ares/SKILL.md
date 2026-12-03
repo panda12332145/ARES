@@ -29,13 +29,24 @@ Em qualquer modo, os subagentes são dinâmicos e o modelo respeita a política 
 1. `python .claude/scripts/ares.py status`. If a run is active, resume it from its current stage (do not start another).
 2. Decide the mode: **develop** (build/change software) or **audit** (assess an existing project). Pick/create the project folder `workspace/projetos/<slug>` (kebab-case).
 3. `python .claude/scripts/ares.py init "<pedido resumido>" --mode develop|audit --project workspace/projetos/<slug>`
+4. **Modo de aprovação — pergunte ANTES de qualquer outra coisa** (se `status` mostrar "modo de aprovação: NÃO ESCOLHIDO").
+   Diga ao usuário, numa mensagem curta, e **PARE** até ele responder:
+   > Como você quer que eu prossiga neste projeto?
+   > • digite **`modo automatico`** — eu faço tudo sozinho: aprovo o plano, rodo os testes (inclusive os ativos contra
+   >   os alvos autorizados) e, se no fim dos 5 ciclos sobrar crítico/alto, aceito como risco e listo no relatório;
+   > • digite **`modo manual`** — eu paro para você aprovar o plano, confirmar testes ativos e decidir nos bloqueios.
+   Só o usuário escolhe (a frase é aplicada pelo hook; `submit-plan` recusa enquanto o modo não for escolhido).
+   Ele pode trocar a qualquer momento digitando a outra frase.
 
 ## 1. Planning  (stage: planning)
 - Delegate to the **planner** agent (it uses the `ares-plan` skill). Give it: the request, mode, project path, and constraints you know.
-- Read the plan it wrote. If it has open questions that change the design, ask the user now (one consolidated message).
+- Read the plan it wrote. Open questions that change the design: in **manual**, ask the user now (one consolidated
+  message); in **automatic**, choose the safest reasonable option, record it as an assumption in the plan, and go on.
 - `python .claude/scripts/ares.py submit-plan audit/plans/PLAN-NNN.md`
-- Present the plan summary (scope, architecture, task graph, risks, test & security strategy) and **STOP**.
+- **Manual:** present the plan summary (scope, architecture, task graph, risks, test & security strategy) and **STOP**.
   Tell the user: *para aprovar, digite `aprovo PLAN-NNN`* (or ask for changes). You cannot approve it yourself.
+- **Automático:** `submit-plan` already approved it (status shows "aprovado automaticamente"). Show a 3–5 line summary
+  of the plan and continue straight to implementation — do not wait.
 
 ## 2. Implementation  (stage: implementation — after the user's approval)
 - Follow `manifests/routing.yaml` and the plan's task graph. Typical order: database-engineer → backend-engineer
@@ -62,8 +73,10 @@ Em qualquer modo, os subagentes são dinâmicos e o modelo respeita a política 
   register it: `ares.py submit-plan audit/plans/PLAN-NNN-REMEDIATION.md`.
 - Delegate fixes to **remediation-engineer** (regression test first, then fix), critical → high → medium.
 - `ares.py advance --to testing` → Testing → Security review again (same IDs; status fixed/persists/reappeared).
-- Max cycles = 5 (state). When blocked: explain the root cause and options to the user and STOP. Only the user
-  can type `aceito risco ARES-SEC-NNN <motivo>`, `desbloquear ares +N` or `abortar ares`.
+- Max cycles = 5 (state). **Manual:** when blocked, explain the root cause and options to the user and STOP. Only the
+  user can type `aceito risco ARES-SEC-NNN <motivo>`, `desbloquear ares +N` or `abortar ares`.
+  **Automático:** at the limit the controller accepts the remaining critical/high findings itself and moves to
+  final_review — keep going, and list every auto-accepted risk prominently in the final report.
 
 ## 6. Final review  (stage: final_review)
 - Delegate to **final-reviewer** (independent; did not implement). Read its `audit/reports/FINAL-REVIEW-<cycle>.md`.
@@ -73,5 +86,6 @@ Em qualquer modo, os subagentes são dinâmicos e o modelo respeita a política 
 ## Non-negotiables
 - Never fabricate tool output, test results or exploitation. Every "passed"/"confirmed" needs an evidence path.
 - Never mark findings fixed without re-test evidence; never downgrade severity to escape the loop.
-- Active security testing only against `manifests/targets.yaml` hosts; destructive/high-volume tests need user approval.
+- Active security testing only against `manifests/targets.yaml` hosts (both modes). Destructive/high-volume tests need
+  user approval in **manual**; in **automatic** the user pre-authorized them (still only those hosts, disposable data).
 - Final message always separates: implemented · tested · not tested · failed · blocked · needs manual verification.

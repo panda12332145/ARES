@@ -38,6 +38,13 @@ MODES = ["develop", "audit", "audit-full", "audit-code", "audit-visual", "audit-
 AUDIT_MODES = {"audit", "audit-full", "audit-code", "audit-visual", "audit-cybersec"}
 # skills ofensivas da biblioteca só podem ser usadas nestes modos (hook skill-gate.py)
 OFFENSIVE_MODES = {"audit-cybersec", "audit-full"}
+# Modo de aprovação, escolhido pelo USUÁRIO no início de cada execução (antes de o plano ser registrado):
+#   manual = o usuário aprova o plano, aceita riscos e desbloqueia (comportamento original);
+#   auto   = o usuário pré-autoriza tudo: o plano é aprovado ao ser registrado, os testes ativos contra
+#            targets.yaml dispensam confirmação e, no limite de ciclos, os críticos/altos restantes são aceitos
+#            como risco automaticamente (e aparecem no relatório). Os bloqueios de segurança continuam valendo.
+APPROVAL_MODES = ("manual", "auto")
+AUTO_ACTOR = "auto-mode"
 # cada achado/dimensão passa por 3 verificações independentes (descobridor + 2 verificadores)
 VERIFICATION_PASSES = 3
 
@@ -77,6 +84,8 @@ OPEN_STATUSES = {"open", "persists", "reappeared", "unverified"}
 
 NEXT_STEP = {
     "planning": "Gere o plano com a skill ares-plan e registre: python .claude/scripts/ares.py submit-plan audit/plans/PLAN-NNN.md",
+    "choose_mode": ("Pergunte ao usuário como prosseguir e PARE: ele digita 'modo automatico' (o ARES aprova tudo "
+                    "sozinho) ou 'modo manual' (pede aprovação em cada decisão, como antes)."),
     "awaiting_approval": "Apresente o plano e PARE. Só o usuário aprova, digitando: aprovo PLAN-NNN",
     "implementation": "Delegue as tarefas do plano aos agentes (ver manifests/routing.yaml). Ao terminar: ares.py advance --to testing",
     "testing": "Rode python .claude/scripts/run-tests.py --target <projeto> e registre: ares.py record-tests --result passed|failed --evidence <dir>",
@@ -229,6 +238,7 @@ def init_run(request: str, mode: str = "develop", project: str = "", max_cycles:
         "run_id": f"ARES-{year}-{seq:03d}",
         "request": request,
         "mode": mode,
+        "approval_mode": None,  # escolhido pelo usuário: 'modo automatico' | 'modo manual'
         "project": project,
         "verification_passes": VERIFICATION_PASSES,
         "result_report": None,
@@ -274,12 +284,50 @@ def submit_plan(path: str) -> dict:
         return st
     if st["stage"] not in {"planning", "awaiting_approval"}:
         raise AresError(f"submit-plan só em planning/awaiting_approval/remediation (atual: {st['stage']}).")
+    if st.get("approval_mode") not in APPROVAL_MODES:
+        raise AresError("Modo de aprovação ainda não escolhido. " + NEXT_STEP["choose_mode"])
     if st["stage"] == "awaiting_approval":
         _move(st, "planning", "plano substituído antes da aprovação")
     st["plan"].update({"id": m.group(1), "path": _rel(p), "sha256": sha256_file(p), "approved": False,
                        "approved_at": None, "approved_by": None})
     _move(st, "awaiting_approval", f"plano {m.group(1)}")
     save_state(st)
+    if st["approval_mode"] == "auto":
+        return approve(m.group(1), actor=AUTO_ACTOR)
+    return st
+
+
+def is_auto(st: dict | None) -> bool:
+    return bool(st) and st.get("approval_mode") == "auto"
+
+
+def _auto_accept_blocking(st: dict, why: str) -> None:
+    """Modo automático no limite de ciclos: aceita os críticos/altos restantes (registrados, nunca escondidos)."""
+    for fid in st["open_blocking"]:
+        st["accepted_risks"].append({"id": fid, "reason": f"aceito automaticamente (modo automático): {why}",
+                                     "by": AUTO_ACTOR, "ts": now()})
+    st["open_blocking"] = []
+    _move(st, "final_review", f"modo automático: riscos restantes aceitos ({why})", actor=AUTO_ACTOR)
+
+
+def set_approval_mode(mode: str, actor: str = "user") -> dict:
+    """Privileged: só o usuário escolhe (frase no chat via hook UserPromptSubmit, ou terminal real)."""
+    if mode not in APPROVAL_MODES:
+        raise AresError(f"Modo de aprovação desconhecido: {mode}. Use: {', '.join(APPROVAL_MODES)}")
+    st = require_state()
+    if st["stage"] in TERMINAL:
+        raise AresError(f"Execução {st['run_id']} já terminou ({st['stage']}).")
+    st["approval_mode"] = mode
+    st["history"].append({"ts": now(), "from": st["stage"], "to": st["stage"], "actor": actor,
+                          "note": f"modo de aprovação: {mode}"})
+    save_state(st)
+    if mode == "auto":
+        # trocar para automático no meio do caminho resolve o que estava esperando o usuário
+        if st["stage"] == "awaiting_approval" and st["plan"].get("id"):
+            return approve(st["plan"]["id"], actor=AUTO_ACTOR)
+        if st["stage"] == "blocked" and st["open_blocking"]:
+            _auto_accept_blocking(st, "modo automático ativado com a execução bloqueada")
+            save_state(st)
     return st
 
 
@@ -410,6 +458,8 @@ def record_review(path: str) -> dict:
     if st["stage"] == "security_review":
         if not blocking:
             _move(st, "final_review", f"{review.get('review_id')}: sem crítico/alto aberto")
+        elif st["cycle"] >= st["max_cycles"] and is_auto(st):
+            _auto_accept_blocking(st, f"limite de {st['max_cycles']} ciclos com {len(blocking)} crítico/alto aberto(s)")
         elif st["cycle"] >= st["max_cycles"]:
             _move(st, "blocked", f"limite de {st['max_cycles']} ciclos com {len(blocking)} crítico/alto aberto(s)")
         else:
@@ -496,13 +546,21 @@ def status_text(st: dict | None) -> str:
     if not st:
         return "ARES: nenhuma execução ativa. Inicie com /ares <pedido>."
     plan = st["plan"]
+    am = st.get("approval_mode")
+    am_txt = {"auto": "AUTOMÁTICO (o ARES aprova sozinho)", "manual": "manual (o usuário aprova)"}.get(am, "NÃO ESCOLHIDO")
+    step = NEXT_STEP["choose_mode"] if am not in APPROVAL_MODES and st["stage"] not in TERMINAL else NEXT_STEP[st["stage"]]
     lines = [
         f"ARES {st['run_id']} | etapa: {st['stage']}{' (PAUSADO)' if st.get('paused') else ''} | ciclo {st['cycle']}/{st['max_cycles']}",
+        f"modo de aprovação: {am_txt}",
         f"pedido: {st['request'][:160]}",
-        f"plano: {plan['id'] or '-'} ({'aprovado' if plan['approved'] else 'não aprovado'})",
+        f"plano: {plan['id'] or '-'} ({'aprovado' if plan['approved'] else 'não aprovado'}"
+        f"{' automaticamente' if plan.get('approved_by') == AUTO_ACTOR else ''})",
         f"testes: {st['tests']['last_result'] or '-'} | reviews: {len(st['reviews'])} | crítico/alto abertos: {', '.join(st['open_blocking']) or 'nenhum'}",
-        f"próximo passo: {NEXT_STEP[st['stage']]}",
+        f"próximo passo: {step}",
     ]
+    auto_acc = [r["id"] for r in st.get("accepted_risks", []) if r.get("by") == AUTO_ACTOR]
+    if auto_acc:
+        lines.insert(-1, f"riscos aceitos automaticamente (citar no relatório): {', '.join(auto_acc)}")
     return "\n".join(lines)
 
 

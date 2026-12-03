@@ -9,6 +9,9 @@ Você é o orquestrador (Opus 5.5 / high): você coordena; subagentes dinâmicos
 2. Alvo: um projeto em `workspace/projetos/<slug>`. Se o usuário deu um caminho, use-o; senão, pergunte qual projeto.
    Auditoria **não altera o código do alvo** — é só leitura e testes com evidência.
 3. `python .claude/scripts/ares.py init "<pedido resumido>" --mode <modo> --project workspace/projetos/<slug>`.
+4. **Pergunte o modo de aprovação e PARE** (igual ao passo 0.4 de `.claude/skills/ares/SKILL.md`): o usuário digita
+   `modo automatico` (o ARES aprova o plano sozinho e roda os testes ativos autorizados sem perguntar) ou
+   `modo manual` (para no plano, antes dos testes ativos e nos bloqueios). Sem isso o `submit-plan` é recusado.
 
 ## 1. Plano (etapa: planning → awaiting_approval)
 - Delegue ao agente **planner** (skill `ares-plan`) a escrita de `audit/plans/PLAN-<modo>-NNN.md`. O plano traz: escopo e
@@ -19,7 +22,8 @@ Você é o orquestrador (Opus 5.5 / high): você coordena; subagentes dinâmicos
   (em cyber/full, acrescente `--allow-offensive` só na dimensão ofensiva). Nunca injete o catálogo inteiro num contexto:
   por dimensão, leia só os SKILL.md selecionados e passe o essencial ao subagente.
 - Registre: `python .claude/scripts/ares.py submit-plan audit/plans/PLAN-<modo>-NNN.md`.
-- Apresente o resumo do plano e **PARE**: *para aprovar, digite `aprovo PLAN-NNN`* (ou peça ajustes). Você não aprova.
+- **Manual:** apresente o resumo do plano e **PARE**: *para aprovar, digite `aprovo PLAN-NNN`* (ou peça ajustes).
+  Você não aprova. **Automático:** o `submit-plan` já aprovou; mostre um resumo curto e siga direto para a execução.
 
 ## 2. Execução (etapa: implementation — após o "aprovo")
 A auditoria não implementa nada; "implementation" aqui é a fase de coleta/análise. Depois vá para `testing`.
@@ -32,7 +36,8 @@ A auditoria não implementa nada; "implementation" aqui é a fase de coleta/aná
   o repositório (não confie só no texto do subagente).
 - **Ferramentas reais** (quando o perfil pede): `run-sast.py`, `run-deps.py`, `run-tests.py`, `run-api-tests.py`,
   `run-dast.py`, `run-nmap.py` — delegue ao **scanner-runner** (Haiku) e ao **api-pentester** (cyber). Evidência em
-  `audit/evidence/`. Testes ativos só em `manifests/targets.yaml`, com aprovação; `--active` exige confirmação.
+  `audit/evidence/`. Testes ativos só em `manifests/targets.yaml` (nos dois modos). No **manual**, peça confirmação
+  antes deles e antes de `--active`; no **automático**, o usuário já autorizou — rode e registre a evidência.
 - Ao fim da coleta: `python .claude/scripts/ares.py advance --to testing`.
 
 ## 3. Verificação tripla (3×) — o coração da credibilidade

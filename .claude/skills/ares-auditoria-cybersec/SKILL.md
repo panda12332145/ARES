@@ -28,8 +28,9 @@ fonte. O `ares-review` com a etapa `security_audit` continua valendo.
   fuzzing, BOLA/IDOR/BFLA, injeção, bypass de auth/rate-limit. Delegue ao agente `api-pentester`.
 
 ## Regras de teste ativo (inegociáveis)
-- Alvo SÓ em `manifests/targets.yaml` (padrão localhost). Confirme com o usuário antes de qualquer teste ativo e
-  antes de `run-dast.py --active`. Dados descartáveis; nunca produção; nunca ler segredos reais.
+- Alvo SÓ em `manifests/targets.yaml` (padrão localhost), nos dois modos. **Modo manual:** confirme com o usuário
+  antes de qualquer teste ativo e antes de `run-dast.py --active`. **Modo automático:** o usuário já autorizou;
+  rode sem perguntar. Dados descartáveis; nunca produção; nunca ler segredos reais.
 - Nunca rode código do alvo fora de sandbox do SO (regra da security-audit); pista sem isso fica `unverified`.
 
 ## Triplo (3×), reforçado em cyber

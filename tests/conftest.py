@@ -26,10 +26,20 @@ class Ares:
         # libera os comandos privilegiados do CLI, que em uso real exigem um humano num terminal (TTY).
         self.env = {**os.environ, "ARES_ROOT": str(root), "PYTHONUTF8": "1", "ARES_TEST_NONINTERACTIVE": "1"}
         self.env.pop("ARES_MAINTENANCE", None)
+        # Os testes antigos cobrem o fluxo original = modo MANUAL. Depois de cada `init` bem-sucedido, a fixture
+        # escolhe esse modo (como o usuário faria). Testes do modo de aprovação usam default_mode=None.
+        self.default_mode: str | None = "manual"
 
-    def cli(self, *args: str) -> subprocess.CompletedProcess:
+    def _run(self, *args: str) -> subprocess.CompletedProcess:
         return subprocess.run([sys.executable, str(SCRIPTS / "ares.py"), *args], cwd=self.root, env=self.env,
                               capture_output=True, text=True, encoding="utf-8")
+
+    def cli(self, *args: str) -> subprocess.CompletedProcess:
+        r = self._run(*args)
+        if args and args[0] == "init" and r.returncode == 0 and self.default_mode:
+            m = self._run("set-mode", self.default_mode)
+            assert m.returncode == 0, m.stderr
+        return r
 
     def hook(self, name: str, payload: dict, *args: str, env: dict | None = None) -> dict:
         p = subprocess.run([sys.executable, str(HOOKS / name), *args], input=json.dumps(payload), cwd=self.root,

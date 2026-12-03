@@ -8,7 +8,8 @@ effort: high
 
 # ARES Plan
 
-No application code changes happen before this plan is approved **by the user** (`aprovo PLAN-NNN`).
+No application code changes happen before this plan is approved — **by the user** (`aprovo PLAN-NNN`) in manual mode,
+or automatically on `submit-plan` when the user chose `modo automatico`.
 Number plans sequentially (`ls audit/plans`). Write in Portuguese (code identifiers in English).
 
 ## Template — `audit/plans/PLAN-NNN.md`

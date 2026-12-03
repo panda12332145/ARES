@@ -13,8 +13,9 @@ Comandos para o Claude/orquestrador:
 
 Comandos PRIVILEGIADOS (somente o usuário; o hook pre-tool-check bloqueia se o Claude tentar):
   approve PLAN-001 | accept-risk ARES-SEC-001 --reason "..." | unblock [--extra 2] | abort | pause | resume
-No chat, o usuário usa as frases: "aprovo PLAN-001", "aceito risco ARES-SEC-001 <motivo>",
-"desbloquear ares +2", "abortar ares", "pausar ares", "retomar ares".
+  set-mode auto|manual
+No chat, o usuário usa as frases: "modo automatico", "modo manual", "aprovo PLAN-001",
+"aceito risco ARES-SEC-001 <motivo>", "desbloquear ares +2", "abortar ares", "pausar ares", "retomar ares".
 """
 from __future__ import annotations
 
@@ -27,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ares_core as core  # noqa: E402
 
 
-PRIVILEGED = {"approve", "accept-risk", "unblock", "abort", "pause", "resume"}
+PRIVILEGED = {"approve", "accept-risk", "unblock", "abort", "pause", "resume", "set-mode"}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -47,6 +48,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("accept-risk"); p.add_argument("finding_id"); p.add_argument("--reason", required=True)
     p = sub.add_parser("unblock"); p.add_argument("--extra", type=int, default=2)
     sub.add_parser("abort"); sub.add_parser("pause"); sub.add_parser("resume")
+    p = sub.add_parser("set-mode"); p.add_argument("approval_mode", choices=core.APPROVAL_MODES)
 
     a = ap.parse_args(argv)
     if a.cmd in PRIVILEGED and not core.interactive_ok():
@@ -80,6 +82,8 @@ def main(argv: list[str] | None = None) -> int:
             st = core.abort(actor="user-terminal")
         elif a.cmd in ("pause", "resume"):
             st = core.set_paused(a.cmd == "pause")
+        elif a.cmd == "set-mode":
+            st = core.set_approval_mode(a.approval_mode, actor="user-terminal")
         else:  # pragma: no cover
             ap.error("comando desconhecido")
     except core.AresError as e:
