@@ -1,6 +1,6 @@
 ---
 name: ares-plan
-description: ARES engineering planning template. Use to write audit/plans/PLAN-NNN.md for any new feature, application, backend, API or security audit, and PLAN-NNN-REMEDIATION.md from a REVIEW-NNN.json in remediation cycles. Produces requirements, architecture, data model, API contracts, threat model, test strategy, task dependency graph, agent/skill routing and acceptance criteria.
+description: ARES engineering planning template. Use to write audit/plans/<projeto>/PLAN-NNN.md for any new feature, application, backend, API or security audit, and PLAN-NNN-REMEDIATION.md from a REVIEW-NNN.json in remediation cycles. Produces requirements, architecture, data model, API contracts, threat model, test strategy, task dependency graph, agent/skill routing and acceptance criteria.
 argument-hint: "[remediation REVIEW-NNN.json]"
 model: claude-opus-5-5
 effort: high
@@ -10,9 +10,9 @@ effort: high
 
 No application code changes happen before this plan is approved — **by the user** (`aprovo PLAN-NNN`) in manual mode,
 or automatically on `submit-plan` when the user chose `modo automatico`.
-Number plans sequentially (`ls audit/plans`). Write in Portuguese (code identifiers in English).
+Number plans sequentially per project (`ls audit/plans/<projeto>`). Write in Portuguese (code identifiers in English).
 
-## Template — `audit/plans/PLAN-NNN.md`
+## Template — `audit/plans/<projeto>/PLAN-NNN.md`
 
 ```markdown
 # PLAN-NNN — <título>
@@ -68,12 +68,12 @@ Build, testes verdes com evidência, SAST/deps triados, nenhum crítico/alto abe
 Riscos técnicos/segurança, mitigação, como reverter.
 ```
 
-## Remediation mode — `audit/plans/PLAN-NNN-REMEDIATION.md`
-Input: latest `audit/findings/REVIEW-NNN.json`. Sections:
+## Remediation mode — `audit/plans/<projeto>/PLAN-NNN-REMEDIATION.md`
+Input: latest `audit/findings/<projeto>/REVIEW-NNN.json`. Sections:
 1. Achados a tratar (ID, severidade, confiança, local) — critical → high → medium; low/info opcional.
 2. Por achado: causa raiz, correção proposta, variantes a procurar, **teste de regressão que falha antes da correção**, arquivos permitidos, agente (remediation-engineer), verificação.
 3. Achados que exigem decisão humana (arquitetura, aceitar risco) — listar opções, sem decidir.
 4. Ordem de execução e o que será re-testado/re-escaneado.
 
-Register remediation plans with `python .claude/scripts/ares.py submit-plan <path>` (no new user approval needed
+Register remediation plans with `python .claude/scripts/ares.py --project <projeto> submit-plan <path>` (no new user approval needed
 unless the plan changes architecture, public API contracts or data model — then say so and wait).

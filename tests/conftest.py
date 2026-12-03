@@ -37,7 +37,8 @@ class Ares:
     def cli(self, *args: str) -> subprocess.CompletedProcess:
         r = self._run(*args)
         if args and args[0] == "init" and r.returncode == 0 and self.default_mode:
-            m = self._run("set-mode", self.default_mode)
+            proj = list(args[args.index("--project"):args.index("--project") + 2]) if "--project" in args else []
+            m = self._run("set-mode", self.default_mode, *proj)
             assert m.returncode == 0, m.stderr
         return r
 
@@ -47,8 +48,9 @@ class Ares:
         assert p.returncode == 0, p.stderr
         return json.loads(p.stdout) if p.stdout.strip() else {}
 
-    def state(self) -> dict:
-        return json.loads((self.root / "audit" / "state.json").read_text(encoding="utf-8"))
+    def state(self, slug: str = "geral") -> dict:
+        """Estado do run do projeto `slug` (runs sem --project ficam em 'geral')."""
+        return json.loads((self.root / "audit" / "runs" / slug / "state.json").read_text(encoding="utf-8"))
 
     def write(self, rel: str, text: str) -> Path:
         p = self.root / rel

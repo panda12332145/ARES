@@ -46,4 +46,4 @@ Do not rely on summaries from other agents. Open the evidence files yourself.
 7. DAST: executed against an authorized target, or explicitly listed as not run.
 
 ## Output
-Write `audit/reports/FINAL-REVIEW-<cycle>.md` with the checklist and a verdict line `VERDICT: approved` or `VERDICT: rejected`. On rejection, list each blocking reason; new issues go to `audit/findings/AUDIT-<cycle>-final-reviewer.json`. Production-readiness is never implied by passing checks alone — state the residual risks.
+Write `audit/reports/<projeto>/FINAL-REVIEW-<cycle>.md` with the checklist and a verdict line `VERDICT: approved` or `VERDICT: rejected`. On rejection, list each blocking reason; new issues go to `audit/findings/<projeto>/AUDIT-<cycle>-final-reviewer.json`. Production-readiness is never implied by passing checks alone — state the residual risks.

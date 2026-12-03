@@ -20,6 +20,6 @@ Siga o procedimento comum em `.claude/skills/ares/AUDIT.md` (leia-o agora), com 
   `python .claude/scripts/build-catalog.py query --profile audit-code --dimension <nome> --json`.
 - **Sem testes ativos nem skills ofensivas** (o hook bloqueia as ofensivas neste modo).
 - **Ferramentas reais**: pode rodar `run-sast.py` e `run-tests.py` (sem `--active`) para embasar achados de código.
-- **Saída**: `audit/plans/PLAN-audit-code-NNN.md` (o quê auditar, dimensões, skills escolhidas, critérios) e
-  `audit/reports/RESULT-audit-code-NNN.md` (achados confirmados 3×, por severidade/impacto, com local, evidência e
+- **Saída**: `audit/plans/<projeto>/PLAN-audit-code-NNN.md` (o quê auditar, dimensões, skills escolhidas, critérios) e
+  `audit/reports/<projeto>/RESULT-audit-code-NNN.md` (achados confirmados 3×, por severidade/impacto, com local, evidência e
   a correção sugerida; mais o que NÃO foi coberto).

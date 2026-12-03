@@ -88,7 +88,7 @@ def test_init_audit_modes(ares, mode):
     (ares.root / "workspace" / "projetos" / "app").mkdir(parents=True, exist_ok=True)
     r = ares.cli("init", "auditar", "--mode", mode, "--project", "workspace/projetos/app")
     assert r.returncode == 0, r.stderr
-    assert ares.state()["mode"] == mode and ares.state()["verification_passes"] == 3
+    assert ares.state("app")["mode"] == mode and ares.state("app")["verification_passes"] == 3
 
 
 # ------------------------------------------------------------------ trava das skills ofensivas
@@ -146,4 +146,5 @@ def test_generate_report_result_naming(ares):
     r = subprocess.run([sys.executable, str(SCRIPTS / "generate-report.py"), "--kind", "result"], cwd=ares.root,
                        env=ares.env, capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stderr
-    assert (ares.root / "audit" / "reports" / "RESULT-audit-code-001.md").exists()
+    # com vários projetos em paralelo, cada projeto tem a própria pasta de relatórios
+    assert (ares.root / "audit" / "reports" / "app" / "RESULT-audit-code-001.md").exists()

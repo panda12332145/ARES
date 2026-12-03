@@ -45,7 +45,7 @@ def clip(s: object, n: int = 300) -> str:
 def main() -> None:
     d = read_input()
     ti = d.get("tool_input") or {}
-    st = core.load_state()
+    st = core.session_state(d.get("session_id"))  # o run desta conversa
     target = (ti.get("file_path") or ti.get("notebook_path") or ti.get("path") or ti.get("command")
               or ti.get("pattern") or ti.get("skill") or ti.get("description") or ti.get("url") or "")
     entry = {
@@ -54,6 +54,7 @@ def main() -> None:
         "session": d.get("session_id"),
         "agent": d.get("agent_type") or d.get("agent_id"),
         "run": st["run_id"] if st else None,
+        "project": st.get("slug") if st else None,
         "mode": st.get("mode") if st else None,
         "stage": st["stage"] if st else None,
         "tool": d.get("tool_name"),

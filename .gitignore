@@ -1,6 +1,9 @@
 # runtime state and generated evidence (keep folders, not contents)
 audit/state.json
 audit/hook-state.json
+audit/runs/
+audit/sessions/
+audit/run-ids/
 audit/*.tmp
 audit/history/*.jsonl
 audit/history/state-*.json

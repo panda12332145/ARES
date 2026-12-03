@@ -117,7 +117,7 @@ def main() -> int:
         lines.append("Biblioteca de skills íntegra (confere com manifests/skills-catalog.json).")
     for t in tools_status():
         lines.append(f"Ferramenta: {t}")
-    lines.append(core.status_text(core.load_state()))
+    lines.append(core.overview_text())
     context("SessionStart", "[ARES]\n" + "\n".join(lines))
     return 0
 

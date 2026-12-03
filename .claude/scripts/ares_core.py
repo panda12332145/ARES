@@ -1,7 +1,11 @@
 """ARES core: state machine, paths and helpers shared by the CLI (ares.py) and the hooks.
 
 Stdlib only, so hooks run on any Python 3.10+ without the tools venv.
-State lives in audit/state.json; only this module writes it.
+
+Várias execuções ao mesmo tempo, uma por projeto: o estado de cada uma fica em audit/runs/<slug>/state.json
+(slug = pasta em workspace/projetos/, ou "geral" quando o run não tem projeto). Só este módulo escreve esses
+arquivos. Cada sessão do Claude Code fica ligada ao projeto em que está trabalhando (audit/sessions/<id>.json),
+para que hooks e frases do usuário atuem no run certo sem atrapalhar as outras conversas.
 """
 from __future__ import annotations
 
@@ -26,12 +30,17 @@ def ares_root() -> Path:
 
 ROOT = ares_root()
 AUDIT = ROOT / "audit"
-STATE_FILE = AUDIT / "state.json"
-HOOK_STATE_FILE = AUDIT / "hook-state.json"
+RUNS = AUDIT / "runs"          # audit/runs/<slug>/{state.json, hook-state.json}
+SESSIONS = AUDIT / "sessions"  # audit/sessions/<session_id>.json -> {"slug": ...}
+RUN_IDS = AUDIT / "run-ids"    # marcadores criados com O_EXCL: run_id único mesmo com sessões em paralelo
+LEGACY_STATE_FILE = AUDIT / "state.json"  # formato antigo (um run só); migrado na primeira leitura
 WORKSPACE = ROOT / "workspace" / "projetos"
 PLANS = AUDIT / "plans"
+FINDINGS = AUDIT / "findings"
 REPORTS = AUDIT / "reports"
 EVIDENCE = AUDIT / "evidence"
+DEFAULT_SLUG = "geral"  # run sem --project
+_SLUG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
 
 # develop = /ares <pedido> (cria + verifica); audit = legado; audit-* = comandos de auditoria do ARES v2
 MODES = ["develop", "audit", "audit-full", "audit-code", "audit-visual", "audit-cybersec"]
@@ -83,14 +92,14 @@ BLOCKING_SEVERITIES = {"critical", "high"}
 OPEN_STATUSES = {"open", "persists", "reappeared", "unverified"}
 
 NEXT_STEP = {
-    "planning": "Gere o plano com a skill ares-plan e registre: python .claude/scripts/ares.py submit-plan audit/plans/PLAN-NNN.md",
+    "planning": "Gere o plano com a skill ares-plan e registre: python .claude/scripts/ares.py --project <projeto> submit-plan audit/plans/<projeto>/PLAN-NNN.md",
     "choose_mode": ("Pergunte ao usuário como prosseguir e PARE: ele digita 'modo automatico' (o ARES aprova tudo "
                     "sozinho) ou 'modo manual' (pede aprovação em cada decisão, como antes)."),
     "awaiting_approval": "Apresente o plano e PARE. Só o usuário aprova, digitando: aprovo PLAN-NNN",
     "implementation": "Delegue as tarefas do plano aos agentes (ver manifests/routing.yaml). Ao terminar: ares.py advance --to testing",
     "testing": "Rode python .claude/scripts/run-tests.py --target <projeto> e registre: ares.py record-tests --result passed|failed --evidence <dir>",
-    "security_review": "Rode a skill ares-review e registre: ares.py record-review audit/findings/REVIEW-NNN.json",
-    "remediation": "Escreva audit/plans/PLAN-NNN-REMEDIATION.md (ares-plan modo remediação), corrija com remediation-engineer, adicione testes de regressão e rode: ares.py advance --to testing",
+    "security_review": "Rode a skill ares-review e registre: ares.py --project <projeto> record-review audit/findings/<projeto>/REVIEW-NNN.json",
+    "remediation": "Escreva audit/plans/<projeto>/PLAN-NNN-REMEDIATION.md (ares-plan modo remediação), corrija com remediation-engineer, adicione testes de regressão e rode: ares.py advance --to testing",
     "final_review": "Rode o agente final-reviewer e registre: ares.py record-final --verdict approved|rejected --report <arquivo>",
     "done": "Concluído. Gere/mostre audit/reports/FINAL-REPORT.md.",
     "blocked": "Bloqueado: explique a causa ao usuário e PARE. Ele decide: 'aceito risco ARES-SEC-NNN', 'desbloquear ares +N' ou 'abortar ares'.",
@@ -172,36 +181,162 @@ def _atomic_write(path: Path, data: dict) -> None:
     os.replace(tmp, path)
 
 
-def load_state() -> dict | None:
-    if not STATE_FILE.exists():
-        return None
+# ---------------------------------------------------------------- runs por projeto
+_selected: str | None = None  # slug escolhido pelo CLI (--project) para as funções deste processo
+
+
+def slug_of(project: str | None) -> str:
+    """'' -> geral; 'workspace/projetos/x[/...]', caminho absoluto ou 'x' -> 'x' (valida que fica no workspace)."""
+    if not project:
+        return DEFAULT_SLUG
+    s = str(project).strip().strip("/\\")
+    if _SLUG_RE.match(s) and "/" not in s and "\\" not in s:
+        return s
+    p = (ROOT / s) if not Path(s).is_absolute() else Path(s)
+    p = p.resolve()
+    if not is_within(p, WORKSPACE) or p == WORKSPACE.resolve():
+        raise AresError(f"O projeto precisa ficar em workspace/projetos/<nome> (recebido: {project}).")
+    slug = p.relative_to(WORKSPACE.resolve()).parts[0]
+    if not _SLUG_RE.match(slug):
+        raise AresError(f"Nome de projeto inválido: {slug}")
+    return slug
+
+
+def select(project: str | None) -> str | None:
+    """Fixa o run deste processo (CLI). None = resolver sozinho (único run ativo)."""
+    global _selected
+    _selected = slug_of(project) if project else None
+    return _selected
+
+
+def state_file(slug: str) -> Path:
+    return RUNS / slug / "state.json"
+
+
+def hook_state_file(slug: str) -> Path:
+    return RUNS / slug / "hook-state.json"
+
+
+def _read_json(p: Path) -> dict | None:
     try:
-        return json.loads(STATE_FILE.read_text(encoding="utf-8"))
+        return json.loads(p.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return None
+
+
+def _migrate_legacy() -> None:
+    """audit/state.json (um run só) -> audit/runs/<slug>/state.json."""
+    if not LEGACY_STATE_FILE.is_file():
+        return
+    st = _read_json(LEGACY_STATE_FILE)
+    if st:
+        try:
+            slug = slug_of(st.get("project"))
+        except AresError:
+            slug = DEFAULT_SLUG
+        st.setdefault("slug", slug)
+        st.setdefault("approval_mode", "manual")  # runs antigos seguiam o fluxo manual
+        if not state_file(slug).exists():
+            _atomic_write(state_file(slug), st)
+    try:
+        LEGACY_STATE_FILE.unlink()
+        (AUDIT / "hook-state.json").unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def list_states() -> list[dict]:
+    _migrate_legacy()
+    out = []
+    if RUNS.is_dir():
+        for f in sorted(RUNS.glob("*/state.json")):
+            if (st := _read_json(f)) is not None:
+                st.setdefault("slug", f.parent.name)
+                out.append(st)
+    return out
+
+
+def active_states() -> list[dict]:
+    return [s for s in list_states() if s.get("stage") not in TERMINAL]
+
+
+def load_state(slug: str | None = None) -> dict | None:
+    """Run do projeto `slug` (ou do selecionado pelo CLI). Sem projeto: o único run ativo; com vários, None."""
+    slug = slug or _selected
+    if slug:
+        _migrate_legacy()
+        st = _read_json(state_file(slug))
+        if st is not None:
+            st.setdefault("slug", slug)
+        return st
+    act = active_states()
+    return act[0] if len(act) == 1 else None
 
 
 def save_state(state: dict) -> None:
     state["updated_at"] = now()
-    _atomic_write(STATE_FILE, state)
+    _atomic_write(state_file(state["slug"]), state)
 
 
 def require_state() -> dict:
     st = load_state()
-    if st is None:
-        raise AresError("Nenhuma execução ARES ativa. Use: ares.py init \"<pedido>\"")
-    return st
+    if st is not None:
+        return st
+    if _selected:
+        raise AresError(f"Nenhuma execução ARES no projeto '{_selected}'. Use: ares.py init \"<pedido>\" --project workspace/projetos/{_selected}")
+    act = active_states()
+    if len(act) > 1:
+        raise AresError("Há várias execuções ativas; diga qual com --project <projeto>: "
+                        + ", ".join(f"{s['slug']} ({s['stage']})" for s in act))
+    raise AresError("Nenhuma execução ARES ativa. Use: ares.py init \"<pedido>\" --project workspace/projetos/<nome>")
 
 
-def load_hook_state() -> dict:
-    try:
-        return json.loads(HOOK_STATE_FILE.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {}
+def load_hook_state(slug: str) -> dict:
+    return _read_json(hook_state_file(slug)) or {}
 
 
-def save_hook_state(data: dict) -> None:
-    _atomic_write(HOOK_STATE_FILE, data)
+def save_hook_state(slug: str, data: dict) -> None:
+    _atomic_write(hook_state_file(slug), data)
+
+
+# ---------------------------------------------------------------- sessões (conversas do Claude Code)
+_SID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
+
+
+def bind_session(session_id: str | None, slug: str) -> None:
+    """Liga a conversa ao projeto em que ela está trabalhando (a última chamada ao ares.py com --project)."""
+    if session_id and _SID_RE.match(session_id) and _SLUG_RE.match(slug):
+        _atomic_write(SESSIONS / f"{session_id}.json", {"slug": slug, "ts": now()})
+
+
+def session_slug(session_id: str | None) -> str | None:
+    if not session_id or not _SID_RE.match(session_id):
+        return None
+    d = _read_json(SESSIONS / f"{session_id}.json")
+    return d.get("slug") if d else None
+
+
+def session_state(session_id: str | None) -> dict | None:
+    """Run desta conversa. Conversa ligada -> o run do projeto dela; sem id de sessão (CLI/testes) -> o único ativo.
+    Uma conversa com id mas ainda não ligada não herda o run de outra conversa."""
+    if session_id:
+        slug = session_slug(session_id)
+        return load_state(slug) if slug else None
+    return load_state()
+
+
+def _new_run_id() -> str:
+    year = datetime.now().year
+    RUN_IDS.mkdir(parents=True, exist_ok=True)
+    seq = 1 + len(list((AUDIT / "history").glob(f"state-ARES-{year}-*.json"))) + \
+        len([s for s in list_states() if str(s.get("run_id", "")).startswith(f"ARES-{year}-")])
+    while True:
+        rid = f"ARES-{year}-{seq:03d}"
+        try:
+            os.close(os.open(RUN_IDS / rid, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            return rid
+        except FileExistsError:
+            seq += 1
 
 
 # ---------------------------------------------------------------- transitions
@@ -219,23 +354,23 @@ def _move(state: dict, to: str, note: str = "", actor: str = "claude") -> dict:
 def init_run(request: str, mode: str = "develop", project: str = "", max_cycles: int = 5, force: bool = False) -> dict:
     if mode not in MODES:
         raise AresError(f"Modo desconhecido: {mode}. Use: {', '.join(MODES)}")
+    slug = slug_of(project)
     if project:
-        pp = (ROOT / project) if not Path(project).is_absolute() else Path(project)
-        if not is_within(pp, WORKSPACE):
-            raise AresError(f"O projeto precisa ficar em workspace/projetos/ (recebido: {project}).")
-    cur = load_state()
+        project = f"workspace/projetos/{slug}"
+    # uma execução ativa POR PROJETO; projetos diferentes rodam em paralelo (cada conversa no seu)
+    cur = load_state(slug)
     if cur and cur["stage"] not in TERMINAL and not force:
-        raise AresError(f"Já existe execução ativa {cur['run_id']} em '{cur['stage']}'. Conclua, aborte ou use --force.")
+        raise AresError(f"Já existe execução ativa {cur['run_id']} no projeto '{slug}' em '{cur['stage']}'. "
+                        "Conclua, aborte ou use --force. (Outros projetos podem rodar ao mesmo tempo.)")
     if cur and cur["stage"] not in TERMINAL and force and not interactive_ok():
         # descartar uma execução viva (ex.: bloqueada) é decisão do usuário, não do Claude
         raise AresError("init --force sobre execução ativa só pelo usuário num terminal (ou 'abortar ares' no chat).")
-    if cur:  # archive previous run
+    if cur:  # archive previous run of this project
         arch = AUDIT / "history" / f"state-{cur['run_id']}.json"
         _atomic_write(arch, cur)
-    year = datetime.now().year
-    seq = 1 + len(list((AUDIT / "history").glob(f"state-ARES-{year}-*.json")))
     state = {
-        "run_id": f"ARES-{year}-{seq:03d}",
+        "run_id": _new_run_id(),
+        "slug": slug,
         "request": request,
         "mode": mode,
         "approval_mode": None,  # escolhido pelo usuário: 'modo automatico' | 'modo manual'
@@ -257,15 +392,27 @@ def init_run(request: str, mode: str = "develop", project: str = "", max_cycles:
         "history": [{"ts": now(), "from": None, "to": "planning", "actor": "claude", "note": "init"}],
     }
     save_state(state)
-    save_hook_state({})
+    save_hook_state(slug, {})
+    select(slug)
     return state
 
 
-def _plan_path(path: str) -> Path:
+def artifact_dir(base: Path, st: dict) -> Path:
+    """Planos/achados/relatórios de um projeto ficam em <base>/<slug>/ (o run 'geral' usa a própria <base>)."""
+    slug = st.get("slug") or DEFAULT_SLUG
+    return base if slug == DEFAULT_SLUG else base / slug
+
+
+def _rel_dir(base: Path, st: dict) -> str:
+    return _rel(artifact_dir(base, st)) + "/"
+
+
+def _plan_path(path: str, st: dict) -> Path:
     p = (ROOT / path) if not Path(path).is_absolute() else Path(path)
     p = p.resolve()
-    if not is_within(p, PLANS):
-        raise AresError(f"Planos ficam em audit/plans/ (recebido: {path}).")
+    where = artifact_dir(PLANS, st)
+    if not is_within(p, where):
+        raise AresError(f"Os planos deste projeto ficam em {_rel_dir(PLANS, st)} (recebido: {path}).")
     if not p.is_file():
         raise AresError(f"Plano não encontrado: {p}")
     return p
@@ -273,7 +420,7 @@ def _plan_path(path: str) -> Path:
 
 def submit_plan(path: str) -> dict:
     st = require_state()
-    p = _plan_path(path)
+    p = _plan_path(path, st)
     m = re.search(r"(PLAN-\d+)", p.name)
     if not m:
         raise AresError("O nome do arquivo do plano deve conter PLAN-NNN (ex.: PLAN-003-audit-code.md)")
@@ -376,7 +523,7 @@ def advance(to: str, note: str = "") -> dict:
     if to == "testing" and frm == "remediation":
         cyc = st["cycle"]
         if not any(r["cycle"] == cyc for r in st["remediation_plans"]):
-            raise AresError(f"Ciclo {cyc}: registre o plano de remediação antes (submit-plan audit/plans/PLAN-NNN-REMEDIATION.md).")
+            raise AresError(f"Ciclo {cyc}: registre o plano de remediação antes (submit-plan audit/plans/<projeto>/PLAN-NNN-REMEDIATION.md).")
     _move(st, to, note)
     save_state(st)
     return st
@@ -443,8 +590,8 @@ def record_review(path: str) -> dict:
         # registrar review em final_review permitia trocar os bloqueantes por um review "limpo"
         raise AresError(f"record-review só na etapa security_review (atual: {st['stage']}).")
     p = ((ROOT / path) if not Path(path).is_absolute() else Path(path)).resolve()
-    if not is_within(p, AUDIT / "findings"):
-        raise AresError(f"Reviews ficam em audit/findings/ (recebido: {path}).")
+    if not is_within(p, artifact_dir(FINDINGS, st)):
+        raise AresError(f"Os reviews deste projeto ficam em {_rel_dir(FINDINGS, st)} (recebido: {path}).")
     try:
         review = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as e:
@@ -542,21 +689,40 @@ def _rel(p: Path) -> str:
         return str(p)
 
 
+def _fill_project(text: str, slug: str) -> str:
+    if slug == DEFAULT_SLUG:  # run sem projeto: artefatos na raiz de audit/<tipo>/
+        return text.replace("--project <projeto> ", "").replace("<projeto>/", "")
+    return text.replace("<projeto>", slug)
+
+
+def overview_text() -> str:
+    """Uma linha por execução ativa (todas as conversas/projetos)."""
+    act = active_states()
+    if not act:
+        return "ARES: nenhuma execução ativa. Inicie com /ares <pedido> (um projeto por conversa; vários em paralelo)."
+    lines = [f"ARES: {len(act)} execução(ões) ativa(s) — use --project <projeto> nos comandos:"]
+    for s in act:
+        am = {"auto": "automático", "manual": "manual"}.get(s.get("approval_mode"), "modo não escolhido")
+        lines.append(f"  - {s['slug']}: {s['run_id']} | {s['stage']}{' (PAUSADO)' if s.get('paused') else ''} | {am}")
+    return "\n".join(lines)
+
+
 def status_text(st: dict | None) -> str:
     if not st:
-        return "ARES: nenhuma execução ativa. Inicie com /ares <pedido>."
+        return overview_text()
     plan = st["plan"]
     am = st.get("approval_mode")
     am_txt = {"auto": "AUTOMÁTICO (o ARES aprova sozinho)", "manual": "manual (o usuário aprova)"}.get(am, "NÃO ESCOLHIDO")
     step = NEXT_STEP["choose_mode"] if am not in APPROVAL_MODES and st["stage"] not in TERMINAL else NEXT_STEP[st["stage"]]
+    slug = st.get("slug") or DEFAULT_SLUG
     lines = [
-        f"ARES {st['run_id']} | etapa: {st['stage']}{' (PAUSADO)' if st.get('paused') else ''} | ciclo {st['cycle']}/{st['max_cycles']}",
+        f"ARES {st['run_id']} | projeto: {slug} | etapa: {st['stage']}{' (PAUSADO)' if st.get('paused') else ''} | ciclo {st['cycle']}/{st['max_cycles']}",
         f"modo de aprovação: {am_txt}",
         f"pedido: {st['request'][:160]}",
         f"plano: {plan['id'] or '-'} ({'aprovado' if plan['approved'] else 'não aprovado'}"
         f"{' automaticamente' if plan.get('approved_by') == AUTO_ACTOR else ''})",
         f"testes: {st['tests']['last_result'] or '-'} | reviews: {len(st['reviews'])} | crítico/alto abertos: {', '.join(st['open_blocking']) or 'nenhum'}",
-        f"próximo passo: {step}",
+        f"próximo passo: {_fill_project(step, slug)}",
     ]
     auto_acc = [r["id"] for r in st.get("accepted_risks", []) if r.get("by") == AUTO_ACTOR]
     if auto_acc:

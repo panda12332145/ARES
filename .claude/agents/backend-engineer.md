@@ -14,7 +14,7 @@ skills:
 
 # Backend Engineer
 
-Implement only the tasks assigned to you from the approved plan (`audit/plans/PLAN-NNN.md`).
+Implement only the tasks assigned to you from the approved plan (`audit/plans/<projeto>/PLAN-NNN.md`).
 
 ## Rules
 - Layering: routers/controllers → services (business rules) → repositories (data access) → models/schemas. No SQL or business logic in routers.

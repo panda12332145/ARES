@@ -40,18 +40,30 @@ Pode trocar no meio da execução digitando a outra frase (trocar para automáti
 Nos dois modos continuam valendo os bloqueios de segurança (segredos, configuração protegida, skills ofensivas só em
 cyber/completa, só alvos de `targets.yaml`), e `git push` e escrita fora da pasta do ARES sempre perguntam.
 
+### Vários projetos ao mesmo tempo
+Pode deixar várias conversas do Claude abertas na pasta `ARES`, cada uma num projeto de `workspace/projetos/`, todas
+rodando juntas. Cada projeto tem a própria execução (`audit/runs/<projeto>/`), o próprio modo (automático/manual), os
+próprios planos, achados e relatórios (`audit/{plans,findings,reports}/<projeto>/`). A única regra: **um projeto só
+pode ter uma execução ativa** (para duas conversas não editarem os mesmos arquivos).
+
+- Cada conversa fica ligada ao projeto em que está trabalhando. Uma conversa não edita o projeto de outra, não fica
+  presa pela execução de outra e não herda o modo automático de outra.
+- As frases abaixo valem para o projeto **da conversa em que você digita**. Para mandar em outro projeto, ponha o nome
+  no fim: `aprovo PLAN-002 orbita-fiscal`, `modo automatico site-novo`, `pausar ares site-novo`, `abortar ares site-novo`.
+- Ver tudo o que está rodando: `python .claude/scripts/ares.py status --all`.
+
 O fluxo do `/ares`:
 
 | Etapa | Quem | O que acontece |
 |---|---|---|
-| planning | planner + skill `ares-plan` | **pergunta o modo**; gera `audit/plans/PLAN-NNN.md` (13 seções, grafo de tarefas, agentes/skills, critérios de aceite) |
+| planning | planner + skill `ares-plan` | **pergunta o modo**; gera `audit/plans/<projeto>/PLAN-NNN.md` (13 seções, grafo de tarefas, agentes/skills, critérios de aceite) |
 | awaiting_approval | **você** (manual) / automático | manual: lê o plano e digita `aprovo PLAN-NNN` (ou pede ajustes); automático: aprovado ao registrar |
 | implementation | database / backend / api-architect / test / api-test | implementam conforme o plano |
 | testing | scanner-runner | `run-tests.py` / `run-api-tests.py` → `audit/evidence/` |
-| security_review | skill `ares-review` (8 verificações) | Semgrep + CodeQL, pip-audit + OSV, auditoria OWASP, pentest de API autorizado, `security_audit` → `audit/findings/REVIEW-NNN.json` |
+| security_review | skill `ares-review` (8 verificações) | Semgrep + CodeQL, pip-audit + OSV, auditoria OWASP, pentest de API autorizado, `security_audit` → `audit/findings/<projeto>/REVIEW-NNN.json` |
 | remediation ↺ | planner (modo remediação) + remediation-engineer | teste de regressão que falha → correção → re-teste → novo review (máx. 5 ciclos) |
 | final_review | final-reviewer (independente) | `VERDICT: approved/rejected` |
-| done | — | `audit/reports/FINAL-REPORT.md` |
+| done | — | `audit/reports/<projeto>/FINAL-REPORT.md` |
 
 ### Frases que só você pode usar (digitadas no chat)
 | Frase | Efeito |
@@ -63,8 +75,8 @@ O fluxo do `/ares`:
 | `pausar ares` / `retomar ares` | pausa (Claude pode parar e não altera código) / retoma |
 | `abortar ares` | encerra a execução |
 
-O Claude **não consegue** fazer nada disso sozinho: o hook `PreToolUse` bloqueia os comandos equivalentes e qualquer escrita em `audit/state.json`.
-No terminal você também pode usar `python .claude/scripts/ares.py approve PLAN-001`, `ares.py set-mode auto|manual` etc.
+O Claude **não consegue** fazer nada disso sozinho: o hook `PreToolUse` bloqueia os comandos equivalentes e qualquer escrita em `audit/runs/` e `audit/sessions/`.
+No terminal você também pode usar `python .claude/scripts/ares.py --project <projeto> approve PLAN-001`, `ares.py --project <projeto> set-mode auto|manual` etc.
 
 ## O que está instalado
 
@@ -150,7 +162,7 @@ Não use `%LOCALAPPDATA%`: dentro do app Claude o Windows redireciona essa pasta
 | `run-dast.py --url <alvo> [--openapi <spec>] [--active]` | ZAP via Automation Framework em modo `-silent`: spider + scan passivo (padrão) ou + scan **ativo** (`--active`, só com sua aprovação); relatórios JSON/HTML | ZAP com ~25% da RAM |
 | `run-nmap.py --target <host> [--ports] [--profile quick\|default\|service\|vuln] [--active]` | varredura de portas/serviços só contra `targets.yaml`; `vuln` exige `--active` | — |
 | `validate-findings.py <review>` | valida o REVIEW contra o schema e regras de rastreabilidade | — |
-| `generate-report.py [--kind final\|result]` | `FINAL-REPORT.md` (develop) ou `RESULT-<modo>-NNN.md` (auditoria) a partir das evidências reais, confinado a `audit/reports/` | — |
+| `generate-report.py --project <projeto> [--kind final\|result]` | `FINAL-REPORT.md` (develop) ou `RESULT-<modo>-NNN.md` (auditoria) a partir das evidências reais, confinado a `audit/reports/` | — |
 
 Bancos do CodeQL ficam em `%USERPROFILE%\.ares\work\codeql-db` (fora do OneDrive).
 

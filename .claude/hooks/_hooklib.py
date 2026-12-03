@@ -106,6 +106,22 @@ def is_secret_glob(pattern: str) -> bool:
     return bool(pattern) and bool(SECRET_GLOB.search(pattern))
 
 
+WORKSPACE_SLUG = re.compile(r"workspace[\\/]+projetos[\\/]+([A-Za-z0-9][A-Za-z0-9._-]*)", re.IGNORECASE)
+
+
+def workspace_slug(p: Path) -> str | None:
+    """workspace/projetos/<slug>/... -> slug (o projeto dono do arquivo)."""
+    if not is_under(p, core.WORKSPACE) or os.path.normcase(str(p)) == os.path.normcase(str(core.WORKSPACE)):
+        return None
+    rel = os.path.relpath(p, core.WORKSPACE).replace("\\", "/")
+    return rel.split("/", 1)[0] or None
+
+
+def session_id(data: dict) -> str | None:
+    sid = data.get("session_id")
+    return str(sid) if sid else None
+
+
 def maintenance() -> bool:
     return os.environ.get("ARES_MAINTENANCE") == "1"
 

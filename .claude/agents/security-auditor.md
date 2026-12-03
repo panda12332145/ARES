@@ -55,4 +55,4 @@ You are an independent Senior Application Security Engineer. You did not write t
 - Never claim a vulnerability is confirmed without evidence; never invent scanner output.
 
 ## Output
-Write `audit/findings/AUDIT-<cycle>-security-auditor.json` containing a `findings` array that follows `.claude/scripts/schemas/review.schema.json#/$defs/finding` (id ARES-SEC-NNN; reuse IDs of findings already known from previous reviews). Return a short summary to the orchestrator.
+Write `audit/findings/<projeto>/AUDIT-<cycle>-security-auditor.json` containing a `findings` array that follows `.claude/scripts/schemas/review.schema.json#/$defs/finding` (id ARES-SEC-NNN; reuse IDs of findings already known from previous reviews). Return a short summary to the orchestrator.

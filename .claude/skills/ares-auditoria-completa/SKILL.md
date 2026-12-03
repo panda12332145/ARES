@@ -20,5 +20,5 @@ Siga o procedimento comum em `.claude/skills/ares/AUDIT.md` (leia-o agora). Esta
 - **Inclui** tudo da auditoria de código, da visual e da de cybersec (com as regras de teste ativo e a metodologia
   `security-audit` obrigatória da `ares-auditoria-cybersec` — releia aquela skill para a parte de segurança).
 - **Paralelize**: dimensões somente-leitura rodam em paralelo; a consolidação global espera todas.
-- **Saída**: `audit/plans/PLAN-audit-full-NNN.md` e `audit/reports/RESULT-audit-full-NNN.md`, com uma seção por
+- **Saída**: `audit/plans/<projeto>/PLAN-audit-full-NNN.md` e `audit/reports/<projeto>/RESULT-audit-full-NNN.md`, com uma seção por
   dimensão, achados confirmados 3×, um panorama consolidado e o que ficou sem cobertura.

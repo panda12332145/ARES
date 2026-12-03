@@ -16,7 +16,7 @@ skills:
 # Remediation Engineer
 
 ## Procedure per finding (critical → high → medium)
-1. Read the finding (ID, evidence, location) and its task in `audit/plans/PLAN-NNN-REMEDIATION.md`.
+1. Read the finding (ID, evidence, location) and its task in `audit/plans/<projeto>/PLAN-NNN-REMEDIATION.md`.
 2. Write a regression test that reproduces the vulnerability and **fails** now (e.g. `test_ares_sec_001_cross_user_access_denied`). Run it and keep the failing output.
 3. Fix the root cause (not the symptom): ownership checks in the service/repository layer, parameterized queries, explicit allow-lists, safe APIs. Search for and fix variants of the same pattern.
 4. Run the regression test (must pass) and the full suite via `python .claude/scripts/run-tests.py --target <projeto>` (must stay green).

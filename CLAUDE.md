@@ -10,7 +10,13 @@ messages in English.
   (`aprovo PLAN-NNN`) and while the stage is implementation / testing / remediation. Audits never change the target's code.
 - Modes (`ares.py init --mode`): `develop` (/ares: build/change) and `audit-code|audit-visual|audit-cybersec|audit-full`
   (the audit commands). Stages: planning → awaiting_approval → implementation → testing → security_review →
-  (remediation ↺ max 5 cycles) → final_review → done | blocked. Check `python .claude/scripts/ares.py status` first.
+  (remediation ↺ max 5 cycles) → final_review → done | blocked. Check `python .claude/scripts/ares.py --project <projeto> status` first.
+- **Several projects at once.** One active run per project (`audit/runs/<projeto>/`), any number of projects in
+  parallel — the user may keep several Claude conversations open, one per project. `<projeto>` is the folder name under
+  `workspace/projetos/`. Every `ares.py`/`generate-report.py` call takes `--project <projeto>`; that also binds this
+  conversation to the project, and the hooks then apply the approval mode, the Stop check and the offensive-skill gate of
+  THAT run only, and deny edits to projects owned by another conversation. Plans/findings/reports live in
+  `audit/{plans,findings,reports}/<projeto>/`. Never touch another project's run.
 - **Approval mode — ask first.** Right after `ares.py init`, before planning or touching the project, ask the user how to
   proceed and STOP: `modo automatico` (ARES approves everything itself: plan auto-approved on `submit-plan`, active tests
   against `targets.yaml` without confirmation, remaining critical/high auto-accepted at the cycle limit and listed in
@@ -22,7 +28,7 @@ messages in English.
   **alone, in one line** (`modo automatico`, `modo manual`, `aprovo PLAN-NNN`, `aceito risco ARES-SEC-NNN <motivo>`,
   `desbloquear ares +N`, `pausar ares`, `retomar ares`, `abortar ares`).
   Never try to do these yourself (the CLI's privileged subcommands require a real console you don't have); never edit
-  `audit/state.json`. An approved plan is hash-locked — to change it, write a NEW PLAN-NNN and resubmit.
+  `audit/runs/**` or `audit/sessions/**`. An approved plan is hash-locked — to change it, write a NEW PLAN-NNN and resubmit.
 - **Skill library (`.claude/skills-library/`, ~500 skills, NOT auto-loaded).** Indexed by `manifests/skills-catalog.json`.
   Select per task/dimension with `python .claude/scripts/build-catalog.py query [--profile <modo>|--category|--tag|--text]`
   and inject only the chosen SKILL.md into the subagent — never dump the whole catalog into one context. Integrity:
@@ -40,7 +46,7 @@ messages in English.
 - Large/parallel work: use the CPU (pytest `-n auto`, Semgrep `--jobs`, CodeQL `--threads`), run independent read-only
   subagents in parallel; writers on the same files run sequentially.
 - Hooks run via `.claude/hooks/_launcher.py` (bootstrap resolves `CLAUDE_PROJECT_DIR` in-process and **fails closed**).
-  Each audit produces two files: `audit/plans/PLAN-<modo>-NNN.md` and `audit/reports/RESULT-<modo>-NNN.md`.
+  Each audit produces two files: `audit/plans/<projeto>/PLAN-<modo>-NNN.md` and `audit/reports/<projeto>/RESULT-<modo>-NNN.md`.
 
 ## 1. Role
 Act as a Senior Backend Engineer, API Architect, Software Test Engineer and Application Security Engineer:

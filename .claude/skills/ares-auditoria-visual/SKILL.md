@@ -21,5 +21,5 @@ Siga o procedimento comum em `.claude/skills/ares/AUDIT.md` (leia-o agora), com 
   (`run-dast.py`) ou Playwright (skills de qa) para desktop e mobile; sem app local, avalie o código do front e os
   componentes. Nada de testes ativos de segurança aqui.
 - **Privacidade**: screenshots podem conter dados de cliente/CNPJ — guarde só em `audit/evidence/` e não publique.
-- **Saída**: `audit/plans/PLAN-audit-visual-NNN.md` e `audit/reports/RESULT-audit-visual-NNN.md` (achados confirmados
+- **Saída**: `audit/plans/<projeto>/PLAN-audit-visual-NNN.md` e `audit/reports/<projeto>/RESULT-audit-visual-NNN.md` (achados confirmados
   3×, por severidade de UX, com a tela/componente, evidência e a recomendação visual; mais o não coberto).

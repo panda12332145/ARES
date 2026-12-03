@@ -39,6 +39,6 @@ rodam **3 vezes**; só vira `confirmed` o que reproduz nas 3. Evidência real po
 da ferramenta) — nunca invente saída de ferramenta nem exploração.
 
 ## Saída
-`audit/plans/PLAN-audit-cybersec-NNN.md` (escopo, fronteiras de confiança, dimensões, skills/ferramentas, alvos
-autorizados, plano dos testes ativos) e `audit/reports/RESULT-audit-cybersec-NNN.md` (achados confirmados 3× por
+`audit/plans/<projeto>/PLAN-audit-cybersec-NNN.md` (escopo, fronteiras de confiança, dimensões, skills/ferramentas, alvos
+autorizados, plano dos testes ativos) e `audit/reports/<projeto>/RESULT-audit-cybersec-NNN.md` (achados confirmados 3× por
 severidade com CWE/OWASP, evidência, impacto e correção; pistas needs-validation; o que não foi testado).
