@@ -77,9 +77,16 @@ def test_settings_hooks_reference_existing_files():
     s = json.loads((REPO / ".claude" / "settings.json").read_text(encoding="utf-8"))
     assert s["model"] == "claude-opus-5-5" and s["effortLevel"] == "high"
     cmds = [h["command"] for ev in s["hooks"].values() for grp in ev for h in grp["hooks"]]
+    assert (HOOKS / "_launcher.py").exists()
     for c in cmds:
-        script = re.search(r"\.claude/hooks/([\w-]+\.py)", c).group(1)
+        # bootstrap portátil: nada de $CLAUDE_PROJECT_DIR (não expande no PowerShell/cmd -> hooks inertes)
+        assert "$CLAUDE_PROJECT_DIR" not in c, c
+        assert "_launcher.py" in c and "CLAUDE_PROJECT_DIR" in c, c
+        script = re.search(r'"\s+([\w-]+\.py)', c).group(1)
         assert (HOOKS / script).exists(), script
+    # o guarda roda para TODAS as ferramentas (MCP, Glob, Monitor...), não só Edit/Bash
+    assert s["hooks"]["PreToolUse"][0]["matcher"] == ".*"
+    assert s["hooks"]["PostToolUse"][0]["matcher"] == ".*"
 
 
 def test_vendored_skills_match_lock():

@@ -1,6 +1,6 @@
 """UserPromptSubmit: the ONLY place where user decisions enter the ARES state.
 
-Frases reconhecidas (digitadas pelo usuário no chat):
+Frases reconhecidas (digitadas pelo usuário no chat, SOZINHAS na mensagem, numa linha):
   aprovo PLAN-001                       -> aprova o plano pendente
   aceito risco ARES-SEC-001 <motivo>    -> aceita formalmente um achado
   desbloquear ares [+N]                 -> libera N ciclos extras de remediação (padrão 2)
@@ -14,12 +14,16 @@ import re
 
 from _hooklib import context, core, read_input
 
-APPROVE = re.compile(r"\b(?:aprovo|approve|/ares-approve)\s+(PLAN-\d+)\b", re.IGNORECASE)
-ACCEPT = re.compile(r"\baceito\s+risco\s+(ARES-[A-Z]+-\d+)\b\s*[:\-]?\s*(.*)", re.IGNORECASE | re.DOTALL)
-UNBLOCK = re.compile(r"\bdesbloquear\s+ares\b(?:\s*\+?\s*(\d+))?", re.IGNORECASE)
-ABORT = re.compile(r"\babortar\s+ares\b", re.IGNORECASE)
-PAUSE = re.compile(r"\bpausar\s+ares\b", re.IGNORECASE)
-RESUME = re.compile(r"\bretomar\s+ares\b", re.IGNORECASE)
+# Cada frase precisa ser a MENSAGEM INTEIRA (uma linha). Antes bastava aparecer em qualquer ponto do texto:
+# "Ainda NÃO aprovo PLAN-002" aprovava, assim como texto colado ou várias ações numa mensagem só.
+_END = r"\s*[.!]?\s*"
+APPROVE = re.compile(rf"\s*(?:aprovo|approve)\s+(PLAN-\d+){_END}", re.IGNORECASE)
+ACCEPT = re.compile(r"\s*aceito\s+risco\s+(ARES-[A-Z]+-\d+)\s*[:\-]?\s*([^\r\n]*?)\s*", re.IGNORECASE)
+UNBLOCK = re.compile(rf"\s*desbloquear\s+ares(?:\s*\+?\s*(\d+))?{_END}", re.IGNORECASE)
+ABORT = re.compile(rf"\s*abortar\s+ares{_END}", re.IGNORECASE)
+PAUSE = re.compile(rf"\s*pausar\s+ares{_END}", re.IGNORECASE)
+RESUME = re.compile(rf"\s*retomar\s+ares{_END}", re.IGNORECASE)
+MAX_UNBLOCK = 5
 SECURITY = re.compile(
     r"(seguran[çc]a|security|vulnerab|pentest|pen[\s-]?test|auditori|\baudit|ares-review|owasp|cwe-|exploit|"
     r"inje[çc][ãa]o|injection|\bxss\b|\bcsrf\b|\bssrf\b|\bidor\b|\bbola\b|\bsast\b|\bdast\b|semgrep|codeql|"
@@ -35,24 +39,28 @@ def main() -> None:
     data = read_input()
     prompt = str(data.get("prompt", ""))
     notes: list[str] = []
+    single_line = "\n" not in prompt.strip() and "\r" not in prompt.strip()
     try:
-        if m := APPROVE.search(prompt):
+        if not single_line:
+            pass  # frases de decisão só valem sozinhas, numa linha
+        elif m := APPROVE.fullmatch(prompt):
             core.approve(m.group(1).upper(), actor="user-chat")
-            notes.append(f"O USUÁRIO aprovou {m.group(1).upper()}. Prossiga para a implementação conforme o plano.")
-        if m := ACCEPT.search(prompt):
+            notes.append(f"O USUÁRIO aprovou {m.group(1).upper()}. Prossiga conforme o plano.")
+        elif m := ACCEPT.fullmatch(prompt):
             reason = m.group(2).strip()[:500] or "sem justificativa informada"
             core.accept_risk(m.group(1).upper(), reason, actor="user-chat")
             notes.append(f"O USUÁRIO aceitou formalmente o risco {m.group(1).upper()}: {reason}")
-        if m := UNBLOCK.search(prompt):
-            core.unblock(int(m.group(1) or 2), actor="user-chat")
-            notes.append("O USUÁRIO desbloqueou a execução com ciclos extras de remediação.")
-        if ABORT.search(prompt):
+        elif m := UNBLOCK.fullmatch(prompt):
+            n = max(1, min(int(m.group(1) or 2), MAX_UNBLOCK))
+            core.unblock(n, actor="user-chat")
+            notes.append(f"O USUÁRIO desbloqueou a execução com +{n} ciclo(s) de remediação.")
+        elif ABORT.fullmatch(prompt):
             core.abort(actor="user-chat")
             notes.append("O USUÁRIO abortou a execução ARES. Não altere mais nada; resuma o estado.")
-        if PAUSE.search(prompt):
+        elif PAUSE.fullmatch(prompt):
             core.set_paused(True)
             notes.append("Execução ARES PAUSADA pelo usuário: não altere código até 'retomar ares'.")
-        if RESUME.search(prompt):
+        elif RESUME.fullmatch(prompt):
             core.set_paused(False)
             notes.append("Execução ARES retomada pelo usuário.")
     except core.AresError as e:

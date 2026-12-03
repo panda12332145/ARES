@@ -43,7 +43,7 @@ def test_approve_wrong_plan_id_fails(ares):
 def test_invalid_transition_rejected(ares):
     ares.to_implementation()
     r = ares.cli("advance", "--to", "final_review")
-    assert r.returncode == 2 and "Transição inválida" in r.stderr
+    assert r.returncode == 2 and "não é permitido" in r.stderr
 
 
 def test_tests_passed_requires_evidence(ares):

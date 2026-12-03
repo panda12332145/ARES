@@ -30,12 +30,23 @@ def latest(kind: str) -> dict | None:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default="audit/reports/FINAL-REPORT.md")
+    ap.add_argument("--out", default="")
+    ap.add_argument("--kind", choices=["final", "result"], default="final",
+                    help="result: RESULT-<modo>-NNN.md de uma auditoria (par do PLAN); final: FINAL-REPORT.md de um develop")
     a = ap.parse_args()
     st = core.load_state()
     if not st:
         sys.exit("ERRO: nenhuma execução ARES registrada")
-    L = [f"# Relatório final — {st['run_id']}", "",
+    out_name = a.out
+    if not out_name:
+        if a.kind == "result":
+            mode = st.get("mode", "audit")
+            seq = 1 + len(list(core.REPORTS.glob(f"RESULT-{mode}-*.md")))
+            out_name = f"audit/reports/RESULT-{mode}-{seq:03d}.md"
+        else:
+            out_name = "audit/reports/FINAL-REPORT.md"
+    title = "Resultado da auditoria" if a.kind == "result" else "Relatório final"
+    L = [f"# {title} — {st['run_id']}", "",
          f"- Pedido: {st['request']}", f"- Modo: {st['mode']} | Projeto: {st.get('project') or '-'}",
          f"- Etapa final: **{st['stage']}** | Ciclos de remediação: {st['cycle']}/{st['max_cycles']}",
          f"- Plano: {st['plan']['id']} — aprovado por {st['plan']['approved_by']} em {st['plan']['approved_at']}",
@@ -72,10 +83,20 @@ def main() -> int:
     if st["accepted_risks"]:
         L += ["", "## Riscos aceitos pelo usuário", ""] + [f"- {r['id']}: {r['reason']} ({r['by']}, {r['ts']})" for r in st["accepted_risks"]]
     L += ["", "## Histórico de etapas", ""] + [f"- {h['ts']} {h['from']} → {h['to']} ({h['actor']}) {h['note']}" for h in st["history"]]
+    if a.kind == "result":
+        plan = st["plan"]
+        L += ["", "## Plano desta auditoria", "",
+              f"- Plano: `{plan.get('path') or '-'}` ({plan['id'] or '-'})",
+              f"- Verificação: cada achado passou por {st.get('verification_passes', 3)} passagens independentes (3×).",
+              "- Complete este arquivo com a curadoria: achados confirmados nas 3 passagens, por severidade/impacto, "
+              "com local, evidência e a correção recomendada; depois o que NÃO foi coberto."]
     L += ["", "## Limites", "",
           "Este relatório lista o que foi executado e verificado. Não prova ausência de vulnerabilidades. "
           "Itens 'não executado' exigem verificação manual antes de produção."]
-    out = R.ROOT / a.out
+    out = ((R.ROOT / out_name) if not Path(out_name).is_absolute() else Path(out_name)).resolve()
+    if not core.is_within(out, core.REPORTS) or out.suffix.lower() != ".md":
+        # --out livre permitia sobrescrever hooks/settings e desligar a governança
+        sys.exit(f"ERRO: o relatório só pode ser gravado como .md em audit/reports/ (recebido: {out_name})")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(L) + "\n", encoding="utf-8")
     print(f"[ARES] relatório: {R.rel(out)}")

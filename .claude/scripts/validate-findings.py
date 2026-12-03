@@ -27,7 +27,7 @@ def main() -> int:
     ap.add_argument("path")
     ap.add_argument("--previous", default="")
     a = ap.parse_args()
-    p = R.resolve_target(a.path)
+    p = R.resolve_file(a.path)
     errors: list[str] = []
     try:
         review = json.loads(p.read_text(encoding="utf-8"))
@@ -62,7 +62,7 @@ def main() -> int:
         if review.get("summary", {}).get(sev, 0) != active.get(sev, 0):
             errors.append(f"summary.{sev}={review.get('summary', {}).get(sev)} mas há {active.get(sev, 0)} achado(s) ativos")
     if a.previous:
-        prev = json.loads(R.resolve_target(a.previous).read_text(encoding="utf-8"))
+        prev = json.loads(R.resolve_file(a.previous).read_text(encoding="utf-8"))
         missing = {f["id"] for f in prev.get("findings", [])} - set(ids)
         if missing:
             errors.append(f"achados do review anterior sumiram sem status (use fixed/persists/false_positive): {sorted(missing)}")

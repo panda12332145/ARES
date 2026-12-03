@@ -13,7 +13,22 @@ com etapas obrigatórias, aprovação humana, evidência real de ferramentas e c
    Na primeira vez, confie na pasta (os hooks e as permissões de `.claude/settings.json` só valem depois disso).
 2. Modelo/esforço já vêm configurados: `claude-opus-5-5`, esforço `high` (`.claude/settings.json`).
    Para auditorias muito difíceis: `/effort max` na sessão.
-3. Digite `/ares <pedido>`. O fluxo:
+3. Comandos:
+
+| Comando | O que faz |
+|---|---|
+| `/ares <pedido>` | cria/altera software: plano → aprovação → implementação → testes → revisão de segurança → remediação → revisão final → relatório |
+| `/ares-auditoria-codigo <projeto>` | auditoria de código (API, backend, frontend, banco, testes): bugs, lógica, dívidas, melhorias |
+| `/ares-auditoria-visual <projeto>` | auditoria de UX/visual (frontend, QA, design, acessibilidade) |
+| `/ares-auditoria-cybersec <projeto>` | auditoria de segurança Blue+Red: SAST/deps/OWASP/compliance **e** testes reais (nmap, ZAP, Burp) no servidor local |
+| `/ares-auditoria-completa <projeto>` | todas as dimensões acima, usando dinamicamente toda a biblioteca de skills |
+
+As auditorias não alteram o código do alvo, geram **dois .md** (`PLAN-<modo>-NNN.md` + `RESULT-<modo>-NNN.md`) e
+**verificam cada achado 3×** (1 descobridor + 2 verificadores independentes; em cybersec os testes ativos também
+rodam 3×). Os subagentes são dinâmicos, com modelo pela política do perfil (teto Opus 5.5/high, piso Sonnet 5.5/medium,
+Haiku 5.5 só para rodar scripts).
+
+O fluxo do `/ares`:
 
 | Etapa | Quem | O que acontece |
 |---|---|---|
@@ -21,7 +36,7 @@ com etapas obrigatórias, aprovação humana, evidência real de ferramentas e c
 | awaiting_approval | **você** | lê o plano e digita `aprovo PLAN-NNN` (ou pede ajustes) |
 | implementation | database / backend / api-architect / test / api-test | implementam conforme o plano |
 | testing | scanner-runner | `run-tests.py` / `run-api-tests.py` → `audit/evidence/` |
-| security_review | skill `ares-review` (7 verificações) | Semgrep + CodeQL, pip-audit + OSV, auditoria OWASP, pentest de API autorizado → `audit/findings/REVIEW-NNN.json` |
+| security_review | skill `ares-review` (8 verificações) | Semgrep + CodeQL, pip-audit + OSV, auditoria OWASP, pentest de API autorizado, `security_audit` → `audit/findings/REVIEW-NNN.json` |
 | remediation ↺ | planner (modo remediação) + remediation-engineer | teste de regressão que falha → correção → re-teste → novo review (máx. 5 ciclos) |
 | final_review | final-reviewer (independente) | `VERDICT: approved/rejected` |
 | done | — | `audit/reports/FINAL-REPORT.md` |
@@ -40,7 +55,17 @@ No terminal você também pode usar `python .claude/scripts/ares.py approve PLAN
 
 ## O que está instalado
 
-### 25 skills de terceiros (fixadas por commit, sem alterações)
+### Biblioteca de skills (`.claude/skills-library/`, ~500 skills)
+Importadas do [davila7/claude-code-templates](https://github.com/davila7/claude-code-templates) e organizadas por
+categoria: `cybersecurity/{offensive,defensive,appsec,compliance-grc}`, `development/{backend,frontend,api,database,
+devops-infra,testing-qa,git,languages-arch,ai-dev,workflow-automation,outros}`, `documents/`, `data/`. **Não são
+auto-carregadas** (seriam contexto demais): o catálogo `manifests/skills-catalog.json` (com sha256 por arquivo) é
+consultado por `build-catalog.py query` e o orquestrador injeta só as skills escolhidas em cada subagente. As skills
+**ofensivas** só são liberadas no modo `audit-cybersec`/`audit-full`, contra alvo de `targets.yaml` (o hook bloqueia o
+resto). Integridade conferida a cada sessão (`build-catalog.py check`). Ficaram de fora marketing, criativo, científico,
+consumo e as cópias proprietárias de documentos da Anthropic; roteiro de auditoria em `manifests/audit-profiles.json`.
+
+### 25 skills de terceiros no núcleo (fixadas por commit, sem alterações)
 | Grupo | Skills | Origem (licença) |
 |---|---|---|
 | Backend | fastapi-templates, async-python-patterns, python-testing-patterns, architecture-patterns | wshobson/agents `34e50fe` (MIT) |
@@ -103,35 +128,40 @@ Não use `%LOCALAPPDATA%`: dentro do app Claude o Windows redireciona essa pasta
 ## Scripts (`.claude/scripts/`)
 | Script | Faz | Paralelismo |
 |---|---|---|
-| `ares.py` | máquina de estados (`status`, `init`, `submit-plan`, `advance`, `record-tests`, `record-review`, `record-final`) | — |
+| `ares.py` | máquina de estados (`status`, `init --mode develop\|audit-*`, `submit-plan`, `advance`, `record-tests`, `record-review`, `record-final`) | — |
+| `build-catalog.py build\|check\|query\|show` | indexa/confere a biblioteca de skills e seleciona skills por perfil/categoria/tag (`skills-catalog.json`) | — |
 | `run-sast.py --target <p>` | Semgrep + CodeQL ao mesmo tempo, SARIF mesclado (merge da Trail of Bits), resumo | Semgrep `--jobs`=núcleos, CodeQL `--threads` + ~60% RAM, jobs simultâneos |
 | `run-deps.py --target <p>` | pip-audit (`--no-deps --disable-pip`) + OSV-Scanner | simultâneos |
 | `run-tests.py --target <p>` | pytest com junit/cobertura (ou `npm test`) | `pytest -n auto` |
 | `run-api-tests.py --target <p>` | testes de API (pytest `tests/api` ou Playwright) | idem |
 | `run-dast.py --url <alvo> [--openapi <spec>] [--active]` | ZAP via Automation Framework em modo `-silent`: spider + scan passivo (padrão) ou + scan **ativo** (`--active`, só com sua aprovação); relatórios JSON/HTML | ZAP com ~25% da RAM |
+| `run-nmap.py --target <host> [--ports] [--profile quick\|default\|service\|vuln] [--active]` | varredura de portas/serviços só contra `targets.yaml`; `vuln` exige `--active` | — |
 | `validate-findings.py <review>` | valida o REVIEW contra o schema e regras de rastreabilidade | — |
-| `generate-report.py` | `audit/reports/FINAL-REPORT.md` a partir das evidências reais | — |
+| `generate-report.py [--kind final\|result]` | `FINAL-REPORT.md` (develop) ou `RESULT-<modo>-NNN.md` (auditoria) a partir das evidências reais, confinado a `audit/reports/` | — |
 
 Bancos do CodeQL ficam em `%USERPROFILE%\.ares\work\codeql-db` (fora do OneDrive).
 
 ## Hooks (`.claude/hooks/`)
 | Evento | Script | Faz |
 |---|---|---|
-| SessionStart | `skill-integrity.py` | confere skills × lock, ferramentas, mostra o status do ARES |
-| UserPromptSubmit | `user-prompt-submit.py` | aplica suas frases (aprovar, aceitar risco, …) e injeta o status |
-| PreToolUse | `pre-tool-check.py` | bloqueia edição em `workspace/projetos` sem plano aprovado/etapa errada, protege config/estado, nega leitura de segredos, pede confirmação para `git push` e arquivos fora do ARES |
-| PostToolUse / SubagentStop | `audit-log.py` | trilha em `audit/history/AAAA-MM-DD.jsonl` (com redação de segredos) |
+| SessionStart | `skill-integrity.py` | confere o núcleo × lock **e a biblioteca × catálogo**, ferramentas, mostra o status |
+| UserPromptSubmit | `user-prompt-submit.py` | aplica suas frases (cada uma sozinha, numa linha) e injeta o status |
+| PreToolUse (`.*`) | `pre-tool-check.py` | roda para TODAS as ferramentas: bloqueia edição em `workspace/projetos` sem plano aprovado, protege config/estado/manifests/biblioteca, trava o plano aprovado, nega leitura de segredos (path e glob), **trava as skills ofensivas fora de audit-cybersec/full**, nega comandos privilegiados (inclusive ofuscados, `python -c`, `claude -p`), normaliza UNC/`\\?\`; pede confirmação para `git push` |
+| PostToolUse / SubagentStop (`.*`) | `audit-log.py` | trilha em `audit/history/AAAA-MM-DD.jsonl` (UTC) com redação de segredos eficaz |
 | Stop | `stop-validation.py` | impede encerrar com etapa ativa pendente (máx. 6 vezes seguidas por etapa) |
 | (por agente) | `agent-guard.py` | restringe escrita/shell/alvos de cada agente |
 
-Manutenção do próprio ARES (editar skills, hooks, settings): inicie o Claude com a variável `ARES_MAINTENANCE=1`.
+Todos os hooks são chamados por `.claude/hooks/_launcher.py` (bootstrap que resolve `CLAUDE_PROJECT_DIR` dentro do
+Python — funciona em bash, PowerShell e cmd — e **falha fechado**: em qualquer erro, a ferramenta é bloqueada e o erro
+vai para `audit/history/hook-errors.log`). Manutenção do próprio ARES (editar skills, hooks, settings): inicie o Claude
+com a variável `ARES_MAINTENANCE=1`.
 
 ## Estrutura
 ```
 ARES/
 ├─ CLAUDE.md  README.md  requirements.txt  install-tools.ps1  pytest.ini
-├─ .claude/  settings.json  agents/ (12)  skills/ (28)  hooks/  scripts/ (+ schemas/review.schema.json)
-├─ manifests/  skills-lock.yaml  agents-registry.yaml  routing.yaml  targets.yaml  tools-registry.yaml
+├─ .claude/  settings.json  agents/ (12)  skills/ (32: 3 próprias + 4 de auditoria + 25 núcleo)  skills-library/ (~500)  hooks/  scripts/
+├─ manifests/  skills-lock.yaml  skills-catalog.json  audit-profiles.json  agents-registry.yaml  routing.yaml  targets.yaml  tools-registry.yaml
 ├─ tests/  (suíte do controlador, hooks e configuração)
 ├─ workspace/projetos/   ← seus projetos (cada um com seu próprio git)
 └─ audit/  plans/  findings/  evidence/{sast,deps,dast,pytest,api-tests}/  reports/  remediation/  history/

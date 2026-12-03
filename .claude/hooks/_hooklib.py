@@ -22,7 +22,9 @@ def read_input() -> dict:
 
 
 def emit(obj: dict) -> None:
-    sys.stdout.write(json.dumps(obj, ensure_ascii=False))
+    # ensure_ascii=True: o stdout dos hooks no Windows pode ser cp1252; um caminho com '✓' derrubava o hook
+    # (UnicodeEncodeError -> saída 1 -> falha ABERTA). JSON só-ASCII é lido igual pelo Claude Code.
+    sys.stdout.write(json.dumps(obj, ensure_ascii=True))
     sys.stdout.flush()
 
 
@@ -35,10 +37,24 @@ def context(event: str, text: str) -> None:
     emit({"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}})
 
 
+_LOCAL_UNC = re.compile(r"^[\\/]{2}(?:localhost|127\.0\.0\.1|\.|\?)[\\/]([a-zA-Z])\$[\\/]?(.*)$", re.IGNORECASE)
+
+
 def norm(p: str | Path, cwd: str | None = None) -> Path:
-    s = str(p)
-    if os.name == "nt" and (m := re.match(r"^/([a-zA-Z])(/|$)", s)):  # Git Bash style /c/Users -> C:/Users
-        s = f"{m.group(1).upper()}:/{s[3:]}"
+    s = str(p).strip().strip('"').strip("'")
+    if s.startswith("~"):
+        s = os.path.expanduser(s)
+    if os.name == "nt":
+        # \\?\C:\... e \\?\UNC\... (prefixo de caminho longo) -> forma normal
+        if s[:4] in ("\\\\?\\", "//?/"):
+            s = s[4:]
+            if s[:4].upper() == "UNC\\":
+                s = "\\\\" + s[4:]
+        # \\localhost\C$\x, \\127.0.0.1\C$\x, \\.\C$\x -> C:\x (antes viravam "fora do ARES" e só pediam confirmação)
+        if m := _LOCAL_UNC.match(s):
+            s = f"{m.group(1).upper()}:\\{m.group(2)}"
+        if m := re.match(r"^/([a-zA-Z])(/|$)", s):  # Git Bash style /c/Users -> C:/Users
+            s = f"{m.group(1).upper()}:/{s[3:]}"
     p = Path(s)
     if not p.is_absolute():
         p = Path(cwd or os.getcwd()) / p
@@ -81,5 +97,30 @@ def is_secret_path(p: Path) -> bool:
     return bool(SECRET_NAME.match(p.name))
 
 
+SECRET_GLOB = re.compile(r"(\.env\b(?!\.example|\.sample|\.template)|\.pem\b|\.key\b|\.pfx\b|\.p12\b|id_(rsa|ed25519|ecdsa)|"
+                         r"credentials|\.npmrc|\.pypirc|\.netrc|secrets?\.(json|ya?ml|toml))", re.IGNORECASE)
+
+
+def is_secret_glob(pattern: str) -> bool:
+    """Grep(glob=".env") / Glob("**/*.pem") também leem segredos — antes só o nome do path era testado."""
+    return bool(pattern) and bool(SECRET_GLOB.search(pattern))
+
+
 def maintenance() -> bool:
     return os.environ.get("ARES_MAINTENANCE") == "1"
+
+
+OFFENSIVE_DIR = "/.claude/skills-library/cybersecurity/offensive/"
+
+
+def is_offensive_skill_path(p: Path) -> bool:
+    """Uma skill ofensiva é 'usada' quando seu SKILL.md é lido para injetar num subagente."""
+    return OFFENSIVE_DIR in ("/" + str(p).replace("\\", "/").lstrip("/"))
+
+
+def offensive_allowed(state: dict | None) -> bool:
+    """Só liberadas num run de auditoria cyber/completa ativo e não pausado (core.OFFENSIVE_MODES)."""
+    if maintenance():
+        return True
+    return bool(state) and state.get("mode") in core.OFFENSIVE_MODES and not state.get("paused") \
+        and state.get("stage") not in core.TERMINAL

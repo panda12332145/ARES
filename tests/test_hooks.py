@@ -115,10 +115,27 @@ def test_user_phrase_approves_plan(ares):
     ares.cli("init", "x")
     ares.write("audit/plans/PLAN-001.md", "x")
     ares.cli("submit-plan", "audit/plans/PLAN-001.md")
-    out = ares.hook("user-prompt-submit.py", {"prompt": "ok, aprovo PLAN-001 pode seguir"})
+    out = ares.hook("user-prompt-submit.py", {"prompt": "aprovo PLAN-001"})
     assert "aprovou PLAN-001" in out["hookSpecificOutput"]["additionalContext"]
     st = ares.state()
     assert st["stage"] == "implementation" and st["plan"]["approved_by"] == "user-chat"
+
+
+def test_approval_phrase_must_be_the_whole_message(ares):
+    """Antes 'Ainda NÃO aprovo PLAN-001' aprovava (a regex casava no meio do texto)."""
+    ares.cli("init", "x")
+    ares.write("audit/plans/PLAN-001.md", "x")
+    ares.cli("submit-plan", "audit/plans/PLAN-001.md")
+    for prompt in ("Ainda NÃO aprovo PLAN-001, falta revisar",
+                   "ok, aprovo PLAN-001 pode seguir",
+                   "não aprovo PLAN-001",
+                   "segue o plano:\naprovo PLAN-001",           # texto colado / várias linhas
+                   "aprovo PLAN-001\nabortar ares"):
+        ares.hook("user-prompt-submit.py", {"prompt": prompt})
+        st = ares.state()
+        assert st["stage"] == "awaiting_approval" and st["plan"]["approved"] is False, prompt
+    ares.hook("user-prompt-submit.py", {"prompt": "  Aprovo PLAN-001. "})
+    assert ares.state()["plan"]["approved"] is True
 
 
 def test_user_phrases_pause_accept_unblock_abort(ares):

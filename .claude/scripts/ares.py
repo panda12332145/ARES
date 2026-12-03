@@ -2,7 +2,8 @@
 """ARES controller CLI.
 
 Comandos para o Claude/orquestrador:
-  init "<pedido>" [--mode develop|audit] [--project workspace/projetos/X] [--max-cycles 5] [--force]
+  init "<pedido>" [--mode develop|audit-full|audit-code|audit-visual|audit-cybersec] [--project workspace/projetos/X]
+       [--max-cycles 5] [--force]   (--force sobre execução ativa: só o usuário num terminal)
   status [--json]
   submit-plan audit/plans/PLAN-001.md
   advance --to <etapa> [--note ...]
@@ -26,11 +27,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ares_core as core  # noqa: E402
 
 
+PRIVILEGED = {"approve", "accept-risk", "unblock", "abort", "pause", "resume"}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="ares.py", description="Controlador de estado do ARES")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    p = sub.add_parser("init"); p.add_argument("request"); p.add_argument("--mode", default="develop", choices=["develop", "audit"])
+    p = sub.add_parser("init"); p.add_argument("request"); p.add_argument("--mode", default="develop", choices=core.MODES)
     p.add_argument("--project", default=""); p.add_argument("--max-cycles", type=int, default=5); p.add_argument("--force", action="store_true")
     p = sub.add_parser("status"); p.add_argument("--json", action="store_true")
     p = sub.add_parser("submit-plan"); p.add_argument("path")
@@ -45,6 +49,10 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("abort"); sub.add_parser("pause"); sub.add_parser("resume")
 
     a = ap.parse_args(argv)
+    if a.cmd in PRIVILEGED and not core.interactive_ok():
+        print("ERRO: comando privilegiado — só o usuário, num terminal interativo, ou digitando no chat "
+              "(ex.: 'aprovo PLAN-001', 'aceito risco ARES-SEC-001 <motivo>', 'desbloquear ares +2').", file=sys.stderr)
+        return 3
     try:
         if a.cmd == "init":
             st = core.init_run(a.request, a.mode, a.project, a.max_cycles, a.force)

@@ -10,6 +10,11 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[1]
+# summary.json no formato gerado por run-tests.py (record-tests agora valida status e contagens)
+PASSED_SUMMARY = json.dumps({"runner": "pytest", "status": "passed",
+                             "counts": {"tests": 3, "failures": 0, "errors": 0, "skipped": 0, "passed": 3}})
+FAILED_SUMMARY = json.dumps({"runner": "pytest", "status": "failed",
+                             "counts": {"tests": 3, "failures": 1, "errors": 0, "skipped": 0, "passed": 2}})
 SCRIPTS = REPO / ".claude" / "scripts"
 HOOKS = REPO / ".claude" / "hooks"
 
@@ -17,7 +22,9 @@ HOOKS = REPO / ".claude" / "hooks"
 class Ares:
     def __init__(self, root: Path):
         self.root = root
-        self.env = {**os.environ, "ARES_ROOT": str(root), "PYTHONUTF8": "1"}
+        # ARES_TEST_NONINTERACTIVE só vale porque ARES_ROOT aponta para um sandbox (nunca toca o estado real):
+        # libera os comandos privilegiados do CLI, que em uso real exigem um humano num terminal (TTY).
+        self.env = {**os.environ, "ARES_ROOT": str(root), "PYTHONUTF8": "1", "ARES_TEST_NONINTERACTIVE": "1"}
         self.env.pop("ARES_MAINTENANCE", None)
 
     def cli(self, *args: str) -> subprocess.CompletedProcess:
@@ -49,7 +56,7 @@ class Ares:
     def to_security_review(self) -> None:
         self.to_implementation()
         assert self.cli("advance", "--to", "testing").returncode == 0
-        self.write("audit/evidence/pytest/x/summary.json", "{}")
+        self.write("audit/evidence/pytest/x/summary.json", PASSED_SUMMARY)
         r = self.cli("record-tests", "--result", "passed", "--evidence", "audit/evidence/pytest/x")
         assert r.returncode == 0, r.stderr
 

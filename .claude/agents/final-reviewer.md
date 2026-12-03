@@ -16,7 +16,7 @@ hooks:
     - matcher: "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell"
       hooks:
         - type: command
-          command: 'python "$CLAUDE_PROJECT_DIR/.claude/hooks/agent-guard.py" --allow-write audit/reports --allow-write audit/findings --no-bash'
+          command: 'python -c "import os,runpy,sys,json;d=os.path.join(os.environ.get(''CLAUDE_PROJECT_DIR'') or os.getcwd(),''.claude'',''hooks'');f=os.path.join(d,''_launcher.py'');sys.argv=[f]+sys.argv[1:];sys.exit(print(json.dumps({''hookSpecificOutput'':{''hookEventName'':''PreToolUse'',''permissionDecision'':''deny'',''permissionDecisionReason'':''ARES: launcher de hooks ausente; acao bloqueada''}}))) if not os.path.isfile(f) else runpy.run_path(f,run_name=''__main__'')" agent-guard.py --allow-write audit/reports --allow-write audit/findings --no-bash'
 ---
 
 # Final Reviewer

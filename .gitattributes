@@ -5,3 +5,6 @@
 # never let git rewrite their line endings. (Must come AFTER the catch-all: later lines win.)
 .claude/skills/** -text
 manifests/skills-lock.yaml -text
+# Skills library (imported from davila7/claude-code-templates) is verified against manifests/skills-catalog.json.
+.claude/skills-library/** -text
+manifests/skills-catalog.json -text

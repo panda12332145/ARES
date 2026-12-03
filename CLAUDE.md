@@ -1,23 +1,38 @@
 # ARES — Backend Engineering & Application Security Standards
 
-This folder is **ARES (Autonomous Engineering & Security Orchestration System)**. Development and audit work is
-driven by `/ares <pedido>` and governed by a state machine (`.claude/scripts/ares.py`) enforced by hooks.
-Talk to the user in Portuguese (pt-BR); code, identifiers and commit messages in English.
+This folder is **ARES (Autonomous Engineering & Security Orchestration System)**. Development is driven by
+`/ares <pedido>` and auditing by `/ares-auditoria-codigo|visual|cybersec|completa`, all governed by a state machine
+(`.claude/scripts/ares.py`) enforced by hooks. Talk to the user in Portuguese (pt-BR); code, identifiers and commit
+messages in English.
 
 ## 0. ARES operating rules (enforced)
 - Projects live in `workspace/projetos/<slug>`. Code there can only change after the user approves the plan
-  (`aprovo PLAN-NNN`) and while the stage is implementation / testing / remediation.
-- Stages: planning → awaiting_approval → implementation → testing → security_review → (remediation ↺ max 5 cycles)
-  → final_review → done | blocked. Check `python .claude/scripts/ares.py status` before each phase.
-- Only the **user** approves plans, accepts risks, unblocks, pauses or aborts — by typing in chat
+  (`aprovo PLAN-NNN`) and while the stage is implementation / testing / remediation. Audits never change the target's code.
+- Modes (`ares.py init --mode`): `develop` (/ares: build/change) and `audit-code|audit-visual|audit-cybersec|audit-full`
+  (the audit commands). Stages: planning → awaiting_approval → implementation → testing → security_review →
+  (remediation ↺ max 5 cycles) → final_review → done | blocked. Check `python .claude/scripts/ares.py status` first.
+- Only the **user** approves plans, accepts risks, unblocks, pauses or aborts — each phrase typed **alone, in one line**
   (`aprovo PLAN-NNN`, `aceito risco ARES-SEC-NNN <motivo>`, `desbloquear ares +N`, `pausar ares`, `retomar ares`, `abortar ares`).
-  Never try to do these yourself; never edit `audit/state.json`.
-- Third-party skills in `.claude/skills/` are pinned (`manifests/skills-lock.yaml`) and must not be edited.
-- Agents and their skills: `manifests/agents-registry.yaml`. Task → agent → skills routing: `manifests/routing.yaml`.
-- Real tools (Semgrep, CodeQL, pip-audit, OSV-Scanner, pytest) are run only through `.claude/scripts/run-*.py`,
-  which write evidence to `audit/evidence/`. Tool paths: `manifests/tools-registry.yaml`.
-- Large/parallel work: use the CPU (scripts already parallelize: pytest `-n auto`, Semgrep `--jobs`, CodeQL `--threads`),
-  and run independent read-only subagents in parallel; writers on the same files run sequentially.
+  Never try to do these yourself (the CLI's privileged subcommands require a real console you don't have); never edit
+  `audit/state.json`. An approved plan is hash-locked — to change it, write a NEW PLAN-NNN and resubmit.
+- **Skill library (`.claude/skills-library/`, ~500 skills, NOT auto-loaded).** Indexed by `manifests/skills-catalog.json`.
+  Select per task/dimension with `python .claude/scripts/build-catalog.py query [--profile <modo>|--category|--tag|--text]`
+  and inject only the chosen SKILL.md into the subagent — never dump the whole catalog into one context. Integrity:
+  `build-catalog.py check` (also run by the SessionStart hook). Audit routing: `manifests/audit-profiles.json`.
+- **Offensive skills** (`skills-library/cybersecurity/offensive/`) are usable **only** in an active `audit-cybersec` /
+  `audit-full` run, against a host in `manifests/targets.yaml`. The hook blocks reading them otherwise.
+- The 28 pinned core skills in `.claude/skills/` (`manifests/skills-lock.yaml`) and the library must not be edited.
+  Agents and their skills: `manifests/agents-registry.yaml`. Task → agent → skills: `manifests/routing.yaml`.
+- Real tools (Semgrep, CodeQL, pip-audit, OSV-Scanner, pytest, ZAP, **nmap**) run only through `.claude/scripts/run-*.py`,
+  which write evidence to `audit/evidence/`. Tool paths: `manifests/tools-registry.yaml`. Burp is driven via the `burp` MCP.
+- **Dynamic subagents, model policy** (`audit-profiles.json`): ceiling **claude-opus-5-5/high** (planning, security triage,
+  consolidation, verdict), **claude-sonnet-5-5** (high/medium, execution), **claude-haiku-5-5** only for mechanical script runs.
+- **3× verification**: every finding is produced by one agent and confirmed by two independent adversarial verifiers;
+  in `audit-cybersec` the active tests also run 3×. Only what survives all three is `confirmed`.
+- Large/parallel work: use the CPU (pytest `-n auto`, Semgrep `--jobs`, CodeQL `--threads`), run independent read-only
+  subagents in parallel; writers on the same files run sequentially.
+- Hooks run via `.claude/hooks/_launcher.py` (bootstrap resolves `CLAUDE_PROJECT_DIR` in-process and **fails closed**).
+  Each audit produces two files: `audit/plans/PLAN-<modo>-NNN.md` and `audit/reports/RESULT-<modo>-NNN.md`.
 
 ## 1. Role
 Act as a Senior Backend Engineer, API Architect, Software Test Engineer and Application Security Engineer:

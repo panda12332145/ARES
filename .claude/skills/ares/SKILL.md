@@ -15,6 +15,16 @@ You are the ARES orchestrator. You coordinate; specialist subagents do the work.
 `.claude/scripts/ares.py` is the source of truth — hooks enforce it (edits to `workspace/projetos/**` are
 blocked until the user approves the plan; Stop is blocked while mandatory stages are pending).
 
+## Dois tipos de entrada
+- **`/ares <pedido>`** (esta skill): cria e/ou altera software — ciclo completo plan → aprovação → implementação →
+  testes → revisão de segurança → remediação → revisão final → relatório. Seleciona do catálogo
+  (`build-catalog.py query`) as skills de criação e verificação pertinentes ao pedido.
+- **Comandos de auditoria** (não alteram o código do alvo; cada um gera PLAN + RESULT `.md` e verifica 3×):
+  `/ares-auditoria-codigo`, `/ares-auditoria-visual`, `/ares-auditoria-cybersec`, `/ares-auditoria-completa`.
+  Eles seguem `.claude/skills/ares/AUDIT.md`. Se o usuário pedir "auditoria de X" sem usar o comando, aponte o comando certo.
+Em qualquer modo, os subagentes são dinâmicos e o modelo respeita a política do perfil
+(`manifests/audit-profiles.json`): teto Opus 5.5/high, piso Sonnet 5.5/medium, Haiku 5.5 só para rodar scripts.
+
 ## 0. Start
 1. `python .claude/scripts/ares.py status`. If a run is active, resume it from its current stage (do not start another).
 2. Decide the mode: **develop** (build/change software) or **audit** (assess an existing project). Pick/create the project folder `workspace/projetos/<slug>` (kebab-case).

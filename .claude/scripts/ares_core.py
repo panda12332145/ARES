@@ -5,18 +5,23 @@ State lives in audit/state.json; only this module writes it.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 # ---------------------------------------------------------------- paths
+CODE_ROOT = Path(__file__).resolve().parents[2]
+
+
 def ares_root() -> Path:
     env = os.environ.get("ARES_ROOT")
     if env:
         return Path(env).resolve()
-    return Path(__file__).resolve().parents[2]
+    return CODE_ROOT
 
 
 ROOT = ares_root()
@@ -24,6 +29,17 @@ AUDIT = ROOT / "audit"
 STATE_FILE = AUDIT / "state.json"
 HOOK_STATE_FILE = AUDIT / "hook-state.json"
 WORKSPACE = ROOT / "workspace" / "projetos"
+PLANS = AUDIT / "plans"
+REPORTS = AUDIT / "reports"
+EVIDENCE = AUDIT / "evidence"
+
+# develop = /ares <pedido> (cria + verifica); audit = legado; audit-* = comandos de auditoria do ARES v2
+MODES = ["develop", "audit", "audit-full", "audit-code", "audit-visual", "audit-cybersec"]
+AUDIT_MODES = {"audit", "audit-full", "audit-code", "audit-visual", "audit-cybersec"}
+# skills ofensivas da biblioteca só podem ser usadas nestes modos (hook skill-gate.py)
+OFFENSIVE_MODES = {"audit-cybersec", "audit-full"}
+# cada achado/dimensão passa por 3 verificações independentes (descobridor + 2 verificadores)
+VERIFICATION_PASSES = 3
 
 # ---------------------------------------------------------------- stages
 STAGES = [
@@ -73,12 +89,70 @@ NEXT_STEP = {
 }
 
 
+# Transições que o orquestrador pode pedir com `advance`. Todo o resto acontece só por record-*, approve
+# (usuário), accept-risk/unblock/abort (usuário). Em especial: nada sai de 'blocked' por advance.
+ADVANCE_ALLOWED = {
+    ("implementation", "testing"),
+    ("remediation", "testing"),
+    ("awaiting_approval", "planning"),  # pedir ajustes no plano
+}
+
+
 class AresError(Exception):
     pass
 
 
 def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def sha256_file(p: Path) -> str:
+    h = hashlib.sha256()
+    with Path(p).open("rb") as f:
+        for b in iter(lambda: f.read(1 << 16), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def is_within(child: Path, parent: Path) -> bool:
+    try:
+        Path(child).resolve().relative_to(Path(parent).resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def _stdin_is_console() -> bool:
+    """True só para um console/terminal de verdade.
+
+    No Windows, isatty() devolve True para o dispositivo NUL — e a ferramenta PowerShell do Claude roda com o stdin
+    ligado ao NUL. Por isso, no Windows, exigimos GetConsoleMode (falha para NUL e para pipes).
+    """
+    try:
+        if sys.stdin is None:
+            return False
+        if os.name == "nt":
+            import ctypes
+            import msvcrt
+            handle = msvcrt.get_osfhandle(sys.stdin.fileno())
+            mode = ctypes.c_uint32()
+            return bool(ctypes.windll.kernel32.GetConsoleMode(handle, ctypes.byref(mode)))  # type: ignore[attr-defined]
+        return sys.stdin.isatty()
+    except Exception:  # noqa: BLE001 — sem console verificável = não interativo
+        return False
+
+
+def interactive_ok() -> bool:
+    """Comandos privilegiados pelo terminal exigem um humano num console real.
+
+    As ferramentas de shell do Claude não têm console, então ele não consegue aprovar pelo CLI. Sandboxes de teste
+    (ARES_ROOT apontando para OUTRA pasta) podem liberar com ARES_TEST_NONINTERACTIVE=1 — isso nunca toca o estado real.
+    """
+    if _stdin_is_console():
+        return True
+    env_root = os.environ.get("ARES_ROOT")
+    return (bool(env_root) and Path(env_root).resolve() != CODE_ROOT
+            and os.environ.get("ARES_TEST_NONINTERACTIVE") == "1")
 
 
 # ---------------------------------------------------------------- io
@@ -134,9 +208,18 @@ def _move(state: dict, to: str, note: str = "", actor: str = "claude") -> dict:
 
 
 def init_run(request: str, mode: str = "develop", project: str = "", max_cycles: int = 5, force: bool = False) -> dict:
+    if mode not in MODES:
+        raise AresError(f"Modo desconhecido: {mode}. Use: {', '.join(MODES)}")
+    if project:
+        pp = (ROOT / project) if not Path(project).is_absolute() else Path(project)
+        if not is_within(pp, WORKSPACE):
+            raise AresError(f"O projeto precisa ficar em workspace/projetos/ (recebido: {project}).")
     cur = load_state()
     if cur and cur["stage"] not in TERMINAL and not force:
         raise AresError(f"Já existe execução ativa {cur['run_id']} em '{cur['stage']}'. Conclua, aborte ou use --force.")
+    if cur and cur["stage"] not in TERMINAL and force and not interactive_ok():
+        # descartar uma execução viva (ex.: bloqueada) é decisão do usuário, não do Claude
+        raise AresError("init --force sobre execução ativa só pelo usuário num terminal (ou 'abortar ares' no chat).")
     if cur:  # archive previous run
         arch = AUDIT / "history" / f"state-{cur['run_id']}.json"
         _atomic_write(arch, cur)
@@ -147,6 +230,8 @@ def init_run(request: str, mode: str = "develop", project: str = "", max_cycles:
         "request": request,
         "mode": mode,
         "project": project,
+        "verification_passes": VERIFICATION_PASSES,
+        "result_report": None,
         "created_at": now(),
         "stage": "planning",
         "paused": False,
@@ -166,22 +251,49 @@ def init_run(request: str, mode: str = "develop", project: str = "", max_cycles:
     return state
 
 
+def _plan_path(path: str) -> Path:
+    p = (ROOT / path) if not Path(path).is_absolute() else Path(path)
+    p = p.resolve()
+    if not is_within(p, PLANS):
+        raise AresError(f"Planos ficam em audit/plans/ (recebido: {path}).")
+    if not p.is_file():
+        raise AresError(f"Plano não encontrado: {p}")
+    return p
+
+
 def submit_plan(path: str) -> dict:
     st = require_state()
-    p = (ROOT / path).resolve() if not Path(path).is_absolute() else Path(path)
-    if not p.exists():
-        raise AresError(f"Plano não encontrado: {p}")
+    p = _plan_path(path)
     m = re.search(r"(PLAN-\d+)", p.name)
     if not m:
-        raise AresError("O nome do arquivo do plano deve conter PLAN-NNN")
+        raise AresError("O nome do arquivo do plano deve conter PLAN-NNN (ex.: PLAN-003-audit-code.md)")
     if st["stage"] == "remediation":
-        st["remediation_plans"].append({"id": m.group(1), "path": _rel(p), "cycle": st["cycle"], "ts": now()})
+        st["remediation_plans"].append({"id": m.group(1), "path": _rel(p), "sha256": sha256_file(p),
+                                        "cycle": st["cycle"], "ts": now()})
         save_state(st)
         return st
-    st["plan"].update({"id": m.group(1), "path": _rel(p), "approved": False, "approved_at": None, "approved_by": None})
+    if st["stage"] not in {"planning", "awaiting_approval"}:
+        raise AresError(f"submit-plan só em planning/awaiting_approval/remediation (atual: {st['stage']}).")
+    if st["stage"] == "awaiting_approval":
+        _move(st, "planning", "plano substituído antes da aprovação")
+    st["plan"].update({"id": m.group(1), "path": _rel(p), "sha256": sha256_file(p), "approved": False,
+                       "approved_at": None, "approved_by": None})
     _move(st, "awaiting_approval", f"plano {m.group(1)}")
     save_state(st)
     return st
+
+
+def plan_tampered(st: dict) -> str | None:
+    """Depois de aprovado, o plano fica travado por hash: aprovar o ID não pode valer para outro conteúdo."""
+    plan = st.get("plan") or {}
+    if not plan.get("approved") or not plan.get("sha256") or not plan.get("path"):
+        return None
+    p = ROOT / plan["path"]
+    if not p.is_file():
+        return f"o plano aprovado {plan['id']} sumiu ({plan['path']})"
+    if sha256_file(p) != plan["sha256"]:
+        return f"o plano aprovado {plan['id']} foi alterado depois da aprovação ({plan['path']})"
+    return None
 
 
 def approve(plan_id: str, actor: str = "user") -> dict:
@@ -191,6 +303,9 @@ def approve(plan_id: str, actor: str = "user") -> dict:
         raise AresError(f"Nada aguardando aprovação (etapa atual: {st['stage']}).")
     if st["plan"]["id"] != plan_id:
         raise AresError(f"Plano pendente é {st['plan']['id']}, não {plan_id}.")
+    p = ROOT / st["plan"]["path"]
+    if st["plan"].get("sha256") and (not p.is_file() or sha256_file(p) != st["plan"]["sha256"]):
+        raise AresError(f"{plan_id} mudou depois de submetido; peça para reapresentar o plano antes de aprovar.")
     st["plan"].update({"approved": True, "approved_at": now(), "approved_by": actor})
     _move(st, "implementation", f"{plan_id} aprovado", actor=actor)
     save_state(st)
@@ -199,17 +314,52 @@ def approve(plan_id: str, actor: str = "user") -> dict:
 
 def advance(to: str, note: str = "") -> dict:
     st = require_state()
-    if to in {"implementation"} and st["stage"] == "awaiting_approval":
+    frm = st["stage"]
+    if frm == "awaiting_approval" and to == "implementation":
         raise AresError("Só o usuário aprova o plano (digitando 'aprovo PLAN-NNN').")
     if to == "done":
         raise AresError("Use record-final --verdict approved para concluir.")
-    if to == "testing" and st["stage"] == "remediation":
+    if frm == "blocked":
+        raise AresError("Execução bloqueada: só o usuário decide ('aceito risco ...', 'desbloquear ares +N' ou 'abortar ares').")
+    if (frm, to) not in ADVANCE_ALLOWED:
+        raise AresError(f"advance {frm} -> {to} não é permitido. Use o comando da etapa: {NEXT_STEP[frm]}")
+    if why := plan_tampered(st):
+        raise AresError(f"Integridade do plano: {why}. Reapresente o plano para nova aprovação.")
+    if to == "testing" and frm == "remediation":
         cyc = st["cycle"]
         if not any(r["cycle"] == cyc for r in st["remediation_plans"]):
             raise AresError(f"Ciclo {cyc}: registre o plano de remediação antes (submit-plan audit/plans/PLAN-NNN-REMEDIATION.md).")
     _move(st, to, note)
     save_state(st)
     return st
+
+
+EVIDENCE_TEST_KINDS = ("pytest", "api-tests")
+
+
+def _check_test_evidence(result: str, evidence: str) -> None:
+    """A evidência precisa ser um diretório gerado por run-tests.py / run-api-tests.py, com summary.json coerente."""
+    p = ((ROOT / evidence) if not Path(evidence).is_absolute() else Path(evidence)).resolve()
+    if not any(is_within(p, EVIDENCE / k) for k in EVIDENCE_TEST_KINDS):
+        raise AresError(f"Evidência de teste precisa estar em audit/evidence/{{{','.join(EVIDENCE_TEST_KINDS)}}}/ (recebido: {evidence}).")
+    if p.is_file():
+        p = p.parent
+    summ = p / "summary.json"
+    if not summ.is_file():
+        raise AresError(f"Evidência sem summary.json (gerado por run-tests.py/run-api-tests.py): {evidence}")
+    try:
+        data = json.loads(summ.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as e:
+        raise AresError(f"summary.json ilegível em {evidence}: {e}") from e
+    status = str(data.get("status", "")).lower()
+    if result == "passed":
+        counts = data.get("counts") or {}
+        if status != "passed":
+            raise AresError(f"A evidência diz status '{status or '?'}', não 'passed' ({evidence}).")
+        if int(counts.get("tests", 0) or 0) <= 0:
+            raise AresError(f"A evidência não registra nenhum teste executado ({evidence}).")
+        if int(counts.get("failures", 0) or 0) or int(counts.get("errors", 0) or 0):
+            raise AresError(f"A evidência registra falhas/erros ({evidence}).")
 
 
 def record_tests(result: str, evidence: str = "") -> dict:
@@ -220,8 +370,8 @@ def record_tests(result: str, evidence: str = "") -> dict:
         raise AresError("result deve ser passed ou failed")
     if result == "passed" and not evidence:
         raise AresError("Testes aprovados exigem --evidence (diretório/arquivo com o resultado real).")
-    if evidence and not (ROOT / evidence).exists() and not Path(evidence).exists():
-        raise AresError(f"Evidência não encontrada: {evidence}")
+    if evidence:
+        _check_test_evidence(result, evidence)
     st["tests"].update({"last_result": result, "evidence": evidence, "runs": st["tests"]["runs"] + 1})
     _move(st, "security_review" if result == "passed" else ("remediation" if st["cycle"] else "implementation"),
           f"testes {result}")
@@ -241,10 +391,18 @@ def blocking_findings(review: dict, accepted: set[str]) -> list[str]:
 
 def record_review(path: str) -> dict:
     st = require_state()
-    if st["stage"] not in {"security_review", "final_review"}:
-        raise AresError(f"record-review só em security_review/final_review (atual: {st['stage']}).")
-    p = (ROOT / path) if not Path(path).is_absolute() else Path(path)
-    review = json.loads(p.read_text(encoding="utf-8"))
+    if st["stage"] != "security_review":
+        # registrar review em final_review permitia trocar os bloqueantes por um review "limpo"
+        raise AresError(f"record-review só na etapa security_review (atual: {st['stage']}).")
+    p = ((ROOT / path) if not Path(path).is_absolute() else Path(path)).resolve()
+    if not is_within(p, AUDIT / "findings"):
+        raise AresError(f"Reviews ficam em audit/findings/ (recebido: {path}).")
+    try:
+        review = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as e:
+        raise AresError(f"Review ilegível ({path}): {e}") from e
+    if not isinstance(review, dict) or not isinstance(review.get("findings", []), list):
+        raise AresError(f"Review fora do formato (esperado objeto com 'findings'): {path}")
     accepted = {r["id"] for r in st["accepted_risks"]}
     blocking = blocking_findings(review, accepted)
     st["reviews"].append({"id": review.get("review_id"), "path": _rel(p), "cycle": st["cycle"], "blocking": blocking, "ts": now()})
@@ -270,6 +428,10 @@ def record_final(verdict: str, report: str = "") -> dict:
             raise AresError(f"Não é possível aprovar com crítico/alto aberto: {st['open_blocking']}")
         if st["tests"]["last_result"] != "passed":
             raise AresError("Não é possível aprovar sem testes aprovados registrados.")
+        if not any(r.get("cycle") == st["cycle"] for r in st["reviews"]) and not st["accepted_risks"]:
+            raise AresError("Não é possível aprovar sem um review de segurança registrado neste ciclo.")
+        if why := plan_tampered(st):
+            raise AresError(f"Integridade do plano: {why}.")
         st["final_review"] = {"verdict": "approved", "report": report}
         _move(st, "done", "revisão final aprovada")
     elif verdict == "rejected":

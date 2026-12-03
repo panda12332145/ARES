@@ -1,0 +1,85 @@
+{
+  "_comment": "Perfis dos comandos de auditoria do ARES. Cada dimensão vira (ou mais de um) subagente dinâmico. As skills saem do catálogo (build-catalog.py query --profile <modo> --dimension <nome>). Política de modelo: teto claude-opus-5-5/high (raciocínio difícil cujo erro se propaga: plano, triagem cyber, consolidação/veredito); piso claude-sonnet-5-5/medium; claude-haiku-5-5 só para tarefas mecânicas (rodar scripts). verification_passes=3: cada achado é produzido por 1 agente e confirmado por 2 verificadores independentes (o descobridor nunca confirma); só sobra o que passa nas 3. active_testing/allow_offensive=true só nos modos cyber.",
+  "model_policy": {
+    "ceiling": {"model": "claude-opus-5-5", "effort": "high"},
+    "floor": {"model": "claude-sonnet-5-5", "effort": "medium"},
+    "mechanical": {"model": "claude-haiku-5-5", "effort": "medium"},
+    "roles": {
+      "plan": {"model": "claude-opus-5-5", "effort": "high"},
+      "consolidation": {"model": "claude-opus-5-5", "effort": "high"},
+      "security_triage": {"model": "claude-opus-5-5", "effort": "high"},
+      "verdict": {"model": "claude-opus-5-5", "effort": "high"},
+      "design_judgment": {"model": "claude-sonnet-5-5", "effort": "high"},
+      "implementation": {"model": "claude-sonnet-5-5", "effort": "medium"},
+      "run_scripts": {"model": "claude-haiku-5-5", "effort": "medium"}
+    }
+  },
+  "verification_passes": 3,
+  "outputs": {
+    "plan": "audit/plans/PLAN-<modo>-NNN.md",
+    "result": "audit/reports/RESULT-<modo>-NNN.md"
+  },
+  "profiles": {
+    "audit-code": {
+      "title": "Auditoria de código",
+      "mode": "audit-code",
+      "allow_offensive": false,
+      "active_testing": false,
+      "goal": "Encontrar bugs, falhas de lógica, dívidas e oportunidades de melhoria em API, backend, frontend e testes; propor a menor correção na fonte.",
+      "dimensions": [
+        {"name": "api-design", "categories": ["development"], "subcategories": ["api"], "tags": ["api", "contract"], "role": "design_judgment"},
+        {"name": "backend-logic", "categories": ["development"], "subcategories": ["backend", "languages-arch"], "role": "design_judgment"},
+        {"name": "frontend-code", "categories": ["development"], "subcategories": ["frontend"], "role": "implementation"},
+        {"name": "database", "categories": ["development"], "subcategories": ["database"], "role": "implementation"},
+        {"name": "tests-quality", "categories": ["development"], "subcategories": ["testing-qa"], "role": "implementation"},
+        {"name": "code-review", "categories": ["cybersecurity"], "subcategories": ["appsec"], "tags": ["code-review", "reviewing-code-changes"], "role": "consolidation"}
+      ]
+    },
+    "audit-visual": {
+      "title": "Auditoria visual",
+      "mode": "audit-visual",
+      "allow_offensive": false,
+      "active_testing": false,
+      "goal": "Avaliar UX, consistência visual, design system, acessibilidade e a melhor aplicação visual do sistema, com evidência (screenshots por run-dast/Playwright quando houver app local).",
+      "dimensions": [
+        {"name": "ui-ux", "categories": ["development"], "subcategories": ["frontend"], "tags": ["ui", "ux", "design", "frontend"], "role": "design_judgment"},
+        {"name": "acessibilidade", "categories": ["development"], "subcategories": ["frontend"], "tags": ["accessibility"], "role": "implementation"},
+        {"name": "qa-visual", "categories": ["development"], "subcategories": ["testing-qa"], "tags": ["qa", "playwright", "e2e"], "role": "implementation"},
+        {"name": "consolidacao", "categories": ["development"], "subcategories": ["frontend"], "tags": ["design"], "role": "consolidation"}
+      ]
+    },
+    "audit-cybersec": {
+      "title": "Auditoria de cibersegurança (Blue + Red team)",
+      "mode": "audit-cybersec",
+      "allow_offensive": true,
+      "active_testing": true,
+      "goal": "Auditar código e sistema (SAST, deps, OWASP, segredos) E executar testes reais contra o servidor local (nmap, ZAP, Burp, OWASP) em 127.0.0.1, com aprovação do usuário. Metodologia security-audit (Cloudflare) obrigatória; triagem adversarial.",
+      "dimensions": [
+        {"name": "appsec-codigo", "categories": ["cybersecurity"], "subcategories": ["appsec"], "role": "security_triage"},
+        {"name": "owasp-defensivo", "categories": ["cybersecurity"], "subcategories": ["defensive", "appsec"], "tags": ["owasp"], "role": "security_triage"},
+        {"name": "dependencias-supply-chain", "categories": ["cybersecurity"], "subcategories": ["defensive"], "tags": ["supply-chain", "supply-chain-guard"], "role": "security_triage"},
+        {"name": "pentest-ofensivo", "categories": ["cybersecurity"], "subcategories": ["offensive"], "role": "design_judgment", "offensive": true, "active": true},
+        {"name": "compliance-lgpd-gdpr", "categories": ["cybersecurity"], "subcategories": ["compliance-grc"], "role": "implementation"},
+        {"name": "consolidacao-seguranca", "categories": ["cybersecurity"], "subcategories": ["appsec"], "tags": ["security-audit"], "role": "consolidation"}
+      ]
+    },
+    "audit-full": {
+      "title": "Auditoria completa",
+      "mode": "audit-full",
+      "allow_offensive": true,
+      "active_testing": true,
+      "goal": "Varredura completa e dinâmica de todo o catálogo: código + visual + cibersegurança + documentos/dados. Seleciona por dimensão as skills pertinentes; não carrega tudo num contexto só.",
+      "dimensions": [
+        {"name": "arquitetura-codigo", "categories": ["development"], "subcategories": ["api", "backend", "languages-arch"], "role": "design_judgment"},
+        {"name": "frontend-visual", "categories": ["development"], "subcategories": ["frontend"], "tags": ["ui", "ux", "accessibility", "design"], "role": "design_judgment"},
+        {"name": "dados-banco", "categories": ["development", "data"], "subcategories": ["database", "web-data"], "role": "implementation"},
+        {"name": "testes-qa", "categories": ["development"], "subcategories": ["testing-qa"], "role": "implementation"},
+        {"name": "seguranca-appsec", "categories": ["cybersecurity"], "subcategories": ["appsec", "defensive"], "role": "security_triage"},
+        {"name": "seguranca-ofensiva", "categories": ["cybersecurity"], "subcategories": ["offensive"], "role": "design_judgment", "offensive": true, "active": true},
+        {"name": "compliance", "categories": ["cybersecurity"], "subcategories": ["compliance-grc"], "role": "implementation"},
+        {"name": "documentos", "categories": ["documents"], "role": "implementation"},
+        {"name": "consolidacao-global", "categories": ["cybersecurity"], "subcategories": ["appsec"], "tags": ["security-audit", "code-review"], "role": "consolidation"}
+      ]
+    }
+  }
+}

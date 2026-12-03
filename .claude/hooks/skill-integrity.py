@@ -6,6 +6,7 @@ Também pode ser rodado à mão:  python .claude/hooks/skill-integrity.py --chec
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import re
 import sys
 from pathlib import Path
@@ -56,24 +57,51 @@ def verify() -> list[str]:
     return problems
 
 
+def verify_library() -> list[str]:
+    """Biblioteca .claude/skills-library contra manifests/skills-catalog.json (via build-catalog.py, só leitura)."""
+    script = Path(__file__).resolve().parents[1] / "scripts" / "build-catalog.py"
+    if not script.exists():
+        return []
+    spec = importlib.util.spec_from_file_location("ares_build_catalog", script)
+    mod = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
+    spec.loader.exec_module(mod)  # type: ignore[union-attr]
+    if not mod.CATALOG.exists():
+        return ["manifests/skills-catalog.json ausente — rode build-catalog.py build"]
+    return mod.verify()
+
+
 def tools_status() -> list[str]:
+    """Cada seção 'nome:' com um 'path:' em qualquer linha dentro dela (antes o ZAP ficava de fora, pois 'status'
+    vinha antes de 'path')."""
     if not TOOLS.exists():
         return ["tools-registry.yaml ausente — rode install-tools.ps1"]
-    missing = []
-    for m in re.finditer(r"^(\w+):\s*\n\s+path:\s*'([^']+)'", TOOLS.read_text(encoding="utf-8"), re.MULTILINE):
-        if not Path(m.group(2)).exists():
-            missing.append(f"{m.group(1)} não encontrado em {m.group(2)}")
+    missing, section = [], None
+    for line in TOOLS.read_text(encoding="utf-8").splitlines():
+        if m := re.match(r"^(\w+):\s*$", line):
+            section = m.group(1)
+        elif re.match(r"^\S", line):
+            section = None
+        elif section and (m := re.match(r"^\s+path:\s*'([^']+)'", line)):
+            if not Path(m.group(1)).exists():
+                missing.append(f"{section} não encontrado em {m.group(1)}")
     return missing
 
 
 def main() -> int:
+    for _s in (sys.stdout, sys.stderr):
+        try:
+            _s.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[attr-defined]
+        except Exception:
+            pass
     check_only = "--check" in sys.argv
     if not check_only:
         read_input()
     problems = verify()
+    lib_problems = verify_library()
     if check_only:
-        print("\n".join(problems) if problems else "OK: todas as skills conferem com o lock")
-        return 1 if problems else 0
+        allp = problems + [f"biblioteca: {p}" for p in lib_problems]
+        print("\n".join(allp) if allp else "OK: skills do núcleo conferem com o lock e a biblioteca com o catálogo")
+        return 1 if allp else 0
     lines = []
     if problems:
         lines.append("ATENÇÃO — skills de terceiros divergem do lock (possível alteração não revisada). "
@@ -81,6 +109,12 @@ def main() -> int:
         lines += [f"  - {p}" for p in problems[:20]]
     else:
         lines.append("Skills de terceiros íntegras (conferem com manifests/skills-lock.yaml).")
+    if lib_problems:
+        lines.append(f"ATENÇÃO — biblioteca de skills diverge do catálogo ({len(lib_problems)} problema(s)). "
+                     "Não injete as skills afetadas em subagentes até o usuário revisar:")
+        lines += [f"  - {p}" for p in lib_problems[:20]]
+    else:
+        lines.append("Biblioteca de skills íntegra (confere com manifests/skills-catalog.json).")
     for t in tools_status():
         lines.append(f"Ferramenta: {t}")
     lines.append(core.status_text(core.load_state()))

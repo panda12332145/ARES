@@ -142,6 +142,39 @@ if (-not $SkipZap) {
 if ($zap -ne "installed" -and (Get-Command docker -ErrorAction SilentlyContinue)) { $zap = "docker: ghcr.io/zaproxy/zaproxy:stable" }
 Write-Step "ZAP: $zap (java: $java)"
 
+# ---------- 4b. Ferramentas de rede/ofensivas (detectadas; testes ativos só contra targets.yaml) ----------
+# nmap e as demais CLIs de pentest não são baixadas automaticamente (instaladores GUI / pacotes grandes / licença):
+# o script DETECTA o que já está instalado (PATH + locais comuns) e registra o caminho. Instale as que faltarem:
+#   nmap:   https://nmap.org/download  (ou: winget install Insecure.Nmap)
+#   ffuf/gobuster/nuclei: https://github.com/{ffuf/ffuf, OJ/gobuster, projectdiscovery/nuclei} (ou winget/go install)
+#   sqlmap: https://sqlmap.org  | hashcat: https://hashcat.net  | wireshark(tshark): https://www.wireshark.org
+#   metasploit(msfconsole): https://www.metasploit.com  | BloodHound: https://github.com/SpecterOps/BloodHound
+#   Nessus: https://www.tenable.com/products/nessus  (comercial; licença própria)
+function Find-Tool($names, $extraDirs) {
+  foreach ($n in $names) {
+    $c = Get-Command $n -ErrorAction SilentlyContinue
+    if ($c) { return $c.Source }
+  }
+  foreach ($d in $extraDirs) { if (Test-Path $d) { return $d } }
+  return ""
+}
+$nmap = Find-Tool @("nmap.exe", "nmap") @("C:\Program Files (x86)\Nmap\nmap.exe", "C:\Program Files\Nmap\nmap.exe")
+if ($nmap) { Write-Step "nmap: $nmap" } else { Write-Warning "nmap não encontrado — instale (https://nmap.org/download) para a auditoria de cybersec (run-nmap.py)." }
+$optMap = [ordered]@{
+  ffuf     = (Find-Tool @("ffuf.exe", "ffuf") @())
+  gobuster = (Find-Tool @("gobuster.exe", "gobuster") @())
+  nuclei   = (Find-Tool @("nuclei.exe", "nuclei") @())
+  sqlmap   = (Find-Tool @("sqlmap.exe", "sqlmap", "sqlmap.py") @())
+  hashcat  = (Find-Tool @("hashcat.exe", "hashcat") @("C:\hashcat\hashcat.exe"))
+  tshark   = (Find-Tool @("tshark.exe", "tshark") @("C:\Program Files\Wireshark\tshark.exe"))
+  msfconsole = (Find-Tool @("msfconsole.bat", "msfconsole") @("C:\metasploit-framework\bin\msfconsole.bat"))
+  bloodhound = (Find-Tool @("bloodhound.exe", "SharpHound.exe", "bloodhound-python") @())
+  nessus   = (Find-Tool @("nessuscli.exe", "nessuscli") @("C:\Program Files\Tenable\Nessus\nessuscli.exe"))
+}
+$optLines = ($optMap.GetEnumerator() | ForEach-Object { "  $($_.Key): '$($_.Value)'" }) -join "`n"
+$found = ($optMap.GetEnumerator() | Where-Object { $_.Value } | ForEach-Object { $_.Key }) -join ", "
+Write-Step "ferramentas ofensivas detectadas: $(if ($found) { $found } else { 'nenhuma (instale conforme o cabeçalho da seção 4b)' })"
+
 # ---------- 5. tools-registry.yaml ----------
 $reg = @"
 # Gerado por install-tools.ps1 em $(Get-Date -Format s). Não editar à mão.
@@ -167,6 +200,12 @@ zap:
   version: '$ZapVersion'
   java: '$java'
   home: '$(Join-Path $Tools "zap-home")'
+nmap:
+  path: '$nmap'
+# Ferramentas ofensivas detectadas (usadas só no modo audit-cybersec, contra manifests/targets.yaml).
+# Caminho vazio = não instalada; as skills ofensivas caem para guia manual. Burp é via MCP (servidor 'burp').
+offensive_tools:
+$optLines
 "@
 $regPath = Join-Path $Root "manifests\tools-registry.yaml"
 [IO.File]::WriteAllText($regPath, $reg, (New-Object Text.UTF8Encoding $false))

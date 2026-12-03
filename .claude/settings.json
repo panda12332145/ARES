@@ -17,7 +17,33 @@
       "Edit(./audit/state.json)",
       "Write(./audit/state.json)",
       "Edit(./manifests/skills-lock.yaml)",
-      "Write(./manifests/skills-lock.yaml)"
+      "Write(./manifests/skills-lock.yaml)",
+      "Edit(./.claude/settings.json)",
+      "Write(./.claude/settings.json)",
+      "Edit(./.claude/settings.local.json)",
+      "Write(./.claude/settings.local.json)",
+      "Edit(./.claude/hooks/**)",
+      "Write(./.claude/hooks/**)",
+      "Edit(./.claude/agents/**)",
+      "Write(./.claude/agents/**)",
+      "Edit(./.claude/scripts/**)",
+      "Write(./.claude/scripts/**)",
+      "Edit(./.claude/skills/**)",
+      "Write(./.claude/skills/**)",
+      "Edit(./.claude/skills-library/**)",
+      "Write(./.claude/skills-library/**)",
+      "Edit(./.claude/commands/**)",
+      "Write(./.claude/commands/**)",
+      "Edit(./.mcp.json)",
+      "Write(./.mcp.json)",
+      "Edit(./manifests/**)",
+      "Write(./manifests/**)",
+      "Edit(./audit/history/**)",
+      "Write(./audit/history/**)",
+      "Edit(./audit/hook-state.json)",
+      "Write(./audit/hook-state.json)",
+      "Bash(claude -p *)",
+      "Bash(claude --print *)"
     ],
     "ask": [
       "Bash(git push *)",
@@ -37,6 +63,10 @@
       "Bash(python .claude/scripts/run-deps.py *)",
       "Bash(python .claude/scripts/run-tests.py *)",
       "Bash(python .claude/scripts/run-api-tests.py *)",
+      "Bash(python .claude/scripts/run-nmap.py *)",
+      "Bash(python .claude/scripts/build-catalog.py query *)",
+      "Bash(python .claude/scripts/build-catalog.py show *)",
+      "Bash(python .claude/scripts/build-catalog.py check*)",
       "Bash(python .claude/scripts/validate-findings.py *)",
       "Bash(python .claude/scripts/generate-report.py*)",
       "Bash(node .claude/scripts/security-audit-validate.cjs *)",
@@ -51,44 +81,68 @@
     "SessionStart": [
       {
         "hooks": [
-          { "type": "command", "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill-integrity.py\"", "timeout": 60 }
+          {
+            "type": "command",
+            "command": "python -c \"import os,runpy,sys,json;d=os.path.join(os.environ.get('CLAUDE_PROJECT_DIR') or os.getcwd(),'.claude','hooks');f=os.path.join(d,'_launcher.py');sys.argv=[f]+sys.argv[1:];sys.exit(0) if not os.path.isfile(f) else runpy.run_path(f,run_name='__main__')\" skill-integrity.py",
+            "timeout": 60
+          }
         ]
       }
     ],
     "UserPromptSubmit": [
       {
         "hooks": [
-          { "type": "command", "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/user-prompt-submit.py\"", "timeout": 30 }
+          {
+            "type": "command",
+            "command": "python -c \"import os,runpy,sys,json;d=os.path.join(os.environ.get('CLAUDE_PROJECT_DIR') or os.getcwd(),'.claude','hooks');f=os.path.join(d,'_launcher.py');sys.argv=[f]+sys.argv[1:];sys.exit(0) if not os.path.isfile(f) else runpy.run_path(f,run_name='__main__')\" user-prompt-submit.py",
+            "timeout": 30
+          }
         ]
       }
     ],
     "PreToolUse": [
       {
-        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Read|Grep|Bash|PowerShell",
+        "matcher": ".*",
         "hooks": [
-          { "type": "command", "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/pre-tool-check.py\"", "timeout": 30 }
+          {
+            "type": "command",
+            "command": "python -c \"import os,runpy,sys,json;d=os.path.join(os.environ.get('CLAUDE_PROJECT_DIR') or os.getcwd(),'.claude','hooks');f=os.path.join(d,'_launcher.py');sys.argv=[f]+sys.argv[1:];sys.exit(print(json.dumps({'hookSpecificOutput':{'hookEventName':'PreToolUse','permissionDecision':'deny','permissionDecisionReason':'ARES: launcher de hooks ausente; acao bloqueada'}}))) if not os.path.isfile(f) else runpy.run_path(f,run_name='__main__')\" pre-tool-check.py",
+            "timeout": 30
+          }
         ]
       }
     ],
     "PostToolUse": [
       {
-        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task|Skill",
+        "matcher": ".*",
         "hooks": [
-          { "type": "command", "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/audit-log.py\"", "timeout": 15 }
+          {
+            "type": "command",
+            "command": "python -c \"import os,runpy,sys,json;d=os.path.join(os.environ.get('CLAUDE_PROJECT_DIR') or os.getcwd(),'.claude','hooks');f=os.path.join(d,'_launcher.py');sys.argv=[f]+sys.argv[1:];sys.exit(0) if not os.path.isfile(f) else runpy.run_path(f,run_name='__main__')\" audit-log.py",
+            "timeout": 15
+          }
         ]
       }
     ],
     "SubagentStop": [
       {
         "hooks": [
-          { "type": "command", "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/audit-log.py\"", "timeout": 15 }
+          {
+            "type": "command",
+            "command": "python -c \"import os,runpy,sys,json;d=os.path.join(os.environ.get('CLAUDE_PROJECT_DIR') or os.getcwd(),'.claude','hooks');f=os.path.join(d,'_launcher.py');sys.argv=[f]+sys.argv[1:];sys.exit(0) if not os.path.isfile(f) else runpy.run_path(f,run_name='__main__')\" audit-log.py",
+            "timeout": 15
+          }
         ]
       }
     ],
     "Stop": [
       {
         "hooks": [
-          { "type": "command", "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-validation.py\"", "timeout": 30 }
+          {
+            "type": "command",
+            "command": "python -c \"import os,runpy,sys,json;d=os.path.join(os.environ.get('CLAUDE_PROJECT_DIR') or os.getcwd(),'.claude','hooks');f=os.path.join(d,'_launcher.py');sys.argv=[f]+sys.argv[1:];sys.exit(0) if not os.path.isfile(f) else runpy.run_path(f,run_name='__main__')\" stop-validation.py",
+            "timeout": 30
+          }
         ]
       }
     ]
