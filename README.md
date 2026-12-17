@@ -209,3 +209,14 @@ ARES/
 - O `api-pentester` valida URLs que aparecem no comando; requisições montadas dentro de scripts Python não passam por essa checagem — mantenha `targets.yaml` restrito.
 - Nada aqui prova ausência de vulnerabilidades: o relatório diz o que foi executado, o que não foi e o que precisa de verificação manual.
 - Testes ativos só em sistemas seus ou com autorização por escrito, de preferência em homologação com dados descartáveis.
+
+## 📊 Métricas
+
+<!-- metrics:start -->
+| Métrica | Valor |
+|---|---|
+| ⭐ Stars | 0 |
+| 🍴 Forks | 0 |
+| 📌 Issues abertas | 0 |
+| 🕐 Último commit | 2026-12-03 |
+<!-- metrics:end -->
